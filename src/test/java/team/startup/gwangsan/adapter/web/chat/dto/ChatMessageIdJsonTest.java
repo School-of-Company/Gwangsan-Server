@@ -74,4 +74,18 @@ class ChatMessageIdJsonTest {
             assertThat(serialize(response).get("messageId").isNull()).isTrue();
         }
     }
+
+    @Nested
+    @DisplayName("읽음 처리 요청의 lastMessageId는")
+    class Describe_lastMessageId {
+
+        @Test
+        @DisplayName("앱이 응답에서 받은 문자열 ID로 보내도 정밀도 손실 없이 Long으로 읽힌다")
+        void it_reads_string_last_message_id() throws Exception {
+            var request = objectMapper.readValue(
+                    "{\"roomId\":12,\"lastMessageId\":\"390793646921744384\"}", UpdateMessageCheckedRequest.class);
+
+            assertThat(request.lastMessageId()).isEqualTo(SNOWFLAKE_ID);
+        }
+    }
 }

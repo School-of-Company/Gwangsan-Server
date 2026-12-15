@@ -190,6 +190,16 @@ class ChatControllerStandaloneTest {
 
             verify(readMessages).execute(ACTOR, 12L, 33L);
         }
+
+        @Test
+        void it_binds_string_last_message_id_without_precision_loss() throws Exception {
+            mvc.perform(patch("/api/chat/read")
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"roomId\":12,\"lastMessageId\":\"390793646921744384\"}"))
+                    .andExpect(status().isOk());
+
+            verify(readMessages).execute(ACTOR, 12L, 390793646921744384L);
+        }
     }
 
     @Nested
