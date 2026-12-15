@@ -60,8 +60,13 @@ public class MemberController {
     }
 
     @GetMapping("/{id}")
-    public ResponseEntity<FindUserInfoResponse> findUserInfo(@PathVariable("id") Long memberId) {
+    public ResponseEntity<FindUserInfoResponse> findUserInfo(ActorContext actor, @PathVariable("id") Long memberId) {
         UserInfoResult r = findUserInfoQuery.query(memberId);
+        // 일반 회원에게는 개인정보(name, phoneNumber, role, status)를 내리지 않는다. 관리자 웹 상세 화면만 사용한다.
+        if (actor.role() == ActorContext.Role.ROLE_USER) {
+            return ResponseEntity.ok(new FindUserInfoResponse(r.memberId(), r.nickname(), r.placeName(), r.light(),
+                    r.gwangsan(), r.description(), r.specialties(), null, null, null, null, r.joinedAt()));
+        }
         return ResponseEntity.ok(new FindUserInfoResponse(r.memberId(), r.nickname(), r.placeName(), r.light(),
                 r.gwangsan(), r.description(), r.specialties(), r.name(), r.phoneNumber(), r.role(), r.status(),
                 r.joinedAt()));
