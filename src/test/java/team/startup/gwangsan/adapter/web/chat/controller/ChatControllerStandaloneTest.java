@@ -168,7 +168,7 @@ class ChatControllerStandaloneTest {
                     .andExpect(jsonPath("$.product.isReserved").value(false))
                     .andExpect(jsonPath("$.product.isDeleted").value(false))
                     .andExpect(jsonPath("$.product.createdAt").doesNotExist())
-                    .andExpect(jsonPath("$.messages[0].messageId").value(9))
+                    .andExpect(jsonPath("$.messages[0].messageId").value("9"))
                     .andExpect(jsonPath("$.messages[0].messageType").value("IMAGE"))
                     .andExpect(jsonPath("$.messages[0].images[0].imageId").value(3))
                     .andExpect(jsonPath("$.messages[0].senderNickname").value("닉"))
@@ -190,6 +190,16 @@ class ChatControllerStandaloneTest {
 
             verify(readMessages).execute(ACTOR, 12L, 33L);
         }
+
+        @Test
+        void it_binds_string_last_message_id_without_precision_loss() throws Exception {
+            mvc.perform(patch("/api/chat/read")
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"roomId\":12,\"lastMessageId\":\"390793646921744384\"}"))
+                    .andExpect(status().isOk());
+
+            verify(readMessages).execute(ACTOR, 12L, 390793646921744384L);
+        }
     }
 
     @Nested
@@ -206,7 +216,7 @@ class ChatControllerStandaloneTest {
                     .andExpect(jsonPath("$[0].roomId").value(2))
                     .andExpect(jsonPath("$[0].member.memberId").value(3))
                     .andExpect(jsonPath("$[0].member.nickname").value("상대"))
-                    .andExpect(jsonPath("$[0].messageId").value(9))
+                    .andExpect(jsonPath("$[0].messageId").value("9"))
                     .andExpect(jsonPath("$[0].lastMessageType").value("TEXT"))
                     .andExpect(jsonPath("$[0].unreadMessageCount").value(1))
                     .andExpect(jsonPath("$[0].product.productId").value(10))
@@ -250,7 +260,7 @@ class ChatControllerStandaloneTest {
 
             mvc.perform(patch("/api/chat/message/9").contentType(MediaType.APPLICATION_JSON).content("{\"content\":\"수정\"}"))
                     .andExpect(status().isOk())
-                    .andExpect(jsonPath("$.messageId").value(9))
+                    .andExpect(jsonPath("$.messageId").value("9"))
                     .andExpect(jsonPath("$.roomId").value(7))
                     .andExpect(jsonPath("$.content").value("수정"))
                     .andExpect(jsonPath("$.editedAt").exists());
