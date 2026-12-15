@@ -158,6 +158,26 @@ class MemberControllerHttpContractTest {
         }
 
         @Test
+        @DisplayName("it_GET /api/member/{id} 는 일반 회원에게 이름·전화번호·권한·상태를 내리지 않는다")
+        void it_hides_private_fields_from_user() throws Exception {
+            when(findUserInfo.query(2L)).thenReturn(new UserInfoResult(2L, "테스터이", "수완지점", 3, 500, "설명",
+                    List.of("Spring"), "이름", "01012345678", MemberRole.ROLE_USER, MemberStatus.ACTIVE, JOINED_AT));
+            MockMvc userMvc = MockMvcBuilders.standaloneSetup(new MemberController(findMyInfo, updateMyInfo,
+                            updateMyPlace, findUserInfo, findAllUserInfo, withdrawal))
+                    .setCustomArgumentResolvers(new FixedActorResolver(new ActorContext(3L, ActorContext.Role.ROLE_USER)))
+                    .build();
+
+            userMvc.perform(get("/api/member/2"))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.memberId").value(2))
+                    .andExpect(jsonPath("$.nickname").value("테스터이"))
+                    .andExpect(jsonPath("$.name").isEmpty())
+                    .andExpect(jsonPath("$.phoneNumber").isEmpty())
+                    .andExpect(jsonPath("$.role").isEmpty())
+                    .andExpect(jsonPath("$.status").isEmpty());
+        }
+
+        @Test
         @DisplayName("it_GET /api/member/all 은 선택 query 를 넘기고 회원별 placeName 을 포함한 배열을 반환한다")
         void it_serializes_admin_list() throws Exception {
             when(findAllUserInfo.query(ACTOR, null, null, "회원A", null)).thenReturn(List.of(new MemberProfile(2L, "회원A", "이름",
