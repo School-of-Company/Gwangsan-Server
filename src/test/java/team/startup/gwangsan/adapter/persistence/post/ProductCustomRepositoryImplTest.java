@@ -66,7 +66,7 @@ class ProductCustomRepositoryImplTest {
     }
 
     @Test
-    @DisplayName("동네 목록은 type·mode·상태와 회원의 지점을 함께 필터링하고 null 선택 필터를 생략한다")
+    @DisplayName("동네 목록은 type·mode·상태와 회원의 지점을 함께 필터링하고 null 선택 필터를 생략하며 최신 글부터 반환한다")
     void it_filters_products_by_member_place_and_optional_product_fields() {
         PlaceJpaEntity targetPlace = place("대상");
         PlaceJpaEntity otherPlace = place("다른");
@@ -84,11 +84,11 @@ class ProductCustomRepositoryImplTest {
         assertThat(isLoaded(filtered.getFirst().getMember())).isTrue();
         assertThat(repository.findProductsByTypeAndModeAndMemberDetailPlaceAndStatus(null, null, targetPlace, null))
                 .extracting(Product::getId)
-                .containsExactlyInAnyOrder(matching.getId(), differentMode.getId(), differentStatus.getId());
+                .containsExactly(differentStatus.getId(), differentMode.getId(), matching.getId());
     }
 
     @Test
-    @DisplayName("내 글 조회는 회원을 고정하고 null 또는 빈 상태 목록을 생략하며 전달한 상태 목록만 제한한다")
+    @DisplayName("내 글 조회는 회원을 고정하고 null 또는 빈 상태 목록을 생략하며 전달한 상태 목록만 최신 글부터 반환한다")
     void it_filters_member_products_by_optional_fields_and_statuses() {
         MemberJpaEntity owner = member("owner");
         MemberJpaEntity other = member("other");
@@ -100,12 +100,12 @@ class ProductCustomRepositoryImplTest {
         em.clear();
 
         assertThat(repository.findProductByMemberAndTypeAndModeAndStatusIn(owner, null, null, null))
-                .extracting(Product::getId).containsExactlyInAnyOrder(ongoing.getId(), reservation.getId(), completed.getId());
+                .extracting(Product::getId).containsExactly(completed.getId(), reservation.getId(), ongoing.getId());
         assertThat(repository.findProductByMemberAndTypeAndModeAndStatusIn(owner, null, null, List.of()))
-                .extracting(Product::getId).containsExactlyInAnyOrder(ongoing.getId(), reservation.getId(), completed.getId());
+                .extracting(Product::getId).containsExactly(completed.getId(), reservation.getId(), ongoing.getId());
         assertThat(repository.findProductByMemberAndTypeAndModeAndStatusIn(
                 owner, Type.SERVICE, Mode.GIVER, List.of(ProductStatus.ONGOING, ProductStatus.RESERVATION)))
-                .extracting(Product::getId).containsExactlyInAnyOrder(ongoing.getId(), reservation.getId());
+                .extracting(Product::getId).containsExactly(reservation.getId(), ongoing.getId());
     }
 
     private MemberJpaEntity member(String suffix) {
