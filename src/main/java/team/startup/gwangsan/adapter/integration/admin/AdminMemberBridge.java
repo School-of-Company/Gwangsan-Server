@@ -89,6 +89,11 @@ public class AdminMemberBridge implements AdminMemberPort {
     }
 
     @Override
+    public void changeLocation(Long memberId, Integer dongId, Integer placeId) {
+        manageMemberUseCase.changeLocation(memberId, dongId, placeId);
+    }
+
+    @Override
     public void changeStatus(Long memberId, AccountStatus status) {
         manageMemberUseCase.changeStatus(memberId, MemberStatus.valueOf(status.name()));
     }

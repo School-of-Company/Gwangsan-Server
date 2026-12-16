@@ -107,6 +107,9 @@ public class MemberPersistenceAdapter implements LoadMemberPort, SaveMemberPort,
         MemberDetailJpaEntity entity = memberDetailJpaRepository.findById(detail.getMemberId())
                 .orElseThrow(NotFoundMemberDetailException::new);
         entity.apply(detail);
+        if (!Objects.equals(entity.getDong().getId(), detail.getDongId())) {
+            entity.updateDong(entityManager.getReference(DongJpaEntity.class, detail.getDongId()));
+        }
         if (!Objects.equals(entity.getPlace().getId(), detail.getPlaceId())) {
             entity.updatePlace(entityManager.getReference(PlaceJpaEntity.class, detail.getPlaceId()));
         }
