@@ -66,6 +66,10 @@ public class MemberDetailJpaEntity {
         this.light = Math.min(100, Math.max(0, (this.light != null ? this.light : 0) + (light != null ? light : 0)));
     }
 
+    public void updateDong(DongJpaEntity dong) {
+        this.dong = dong;
+    }
+
     public void updatePlace(PlaceJpaEntity place) {
         this.place = place;
     }
