@@ -9,6 +9,8 @@ import team.startup.gwangsan.application.admin.data.UpdateMemberStatusCommand;
 import team.startup.gwangsan.application.admin.port.out.AdminMemberPort;
 import team.startup.gwangsan.application.admin.port.out.AdminPlacePort;
 import team.startup.gwangsan.domain.admin.exception.AdminPlaceMismatchException;
+import team.startup.gwangsan.domain.admin.exception.HeadAdminRoleAssignmentForbiddenException;
+import team.startup.gwangsan.domain.admin.exception.PlaceAdminLimitExceededException;
 import team.startup.gwangsan.domain.admin.exception.PlaceIdRequiredForPlaceAdminException;
 import team.startup.gwangsan.domain.admin.exception.RoleChangeForbiddenException;
 import team.startup.gwangsan.domain.admin.model.AccountStatus;
@@ -107,6 +109,17 @@ class AdminMemberCommandServicesTest {
         }
 
         @Test
+        @DisplayName("it_사무국이 다른 회원을 사무국으로 지정하려 하면 403 예외를 던진다")
+        void it_rejects_assigning_head_admin_role() {
+            givenAdmins(members, places);
+            givenMemberPlace(members, 5L, OWN_PLACE);
+
+            assertThatThrownBy(() -> service.execute(new UpdateMemberRoleCommand(HEAD_ADMIN, 5L, ActorContext.Role.ROLE_HEAD_ADMIN, OWN_PLACE)))
+                    .isInstanceOf(HeadAdminRoleAssignmentForbiddenException.class);
+            verifyNoInteractions(members);
+        }
+
+        @Test
         @DisplayName("it_코디네이터로 지정할 때 placeId 가 없으면 400 예외를 던진다")
         void it_rejects_place_admin_without_place_id() {
             givenAdmins(members, places);
@@ -126,6 +139,30 @@ class AdminMemberCommandServicesTest {
             assertThatThrownBy(() -> service.execute(new UpdateMemberRoleCommand(HEAD_ADMIN, 5L, ActorContext.Role.ROLE_PLACE_ADMIN, OTHER_PLACE)))
                     .isInstanceOf(AdminPlaceMismatchException.class);
             verify(members, never()).changeRole(anyLong(), any(), any());
+        }
+
+        @Test
+        @DisplayName("it_지점에 코디네이터가 이미 2명이면 추가 지정 시 409 예외를 던진다")
+        void it_rejects_when_place_admin_limit_exceeded() {
+            givenAdmins(members, places);
+            givenMemberPlace(members, 5L, 2);
+            when(members.countPlaceAdminsExcludingMember(2, 5L)).thenReturn(2L);
+
+            assertThatThrownBy(() -> service.execute(new UpdateMemberRoleCommand(HEAD_ADMIN, 5L, ActorContext.Role.ROLE_PLACE_ADMIN, 2)))
+                    .isInstanceOf(PlaceAdminLimitExceededException.class);
+            verify(members, never()).changeRole(anyLong(), any(), any());
+        }
+
+        @Test
+        @DisplayName("it_지점에 코디네이터가 1명이면 두 번째 코디네이터 지정을 허용한다")
+        void it_allows_second_place_admin_in_same_place() {
+            givenAdmins(members, places);
+            givenMemberPlace(members, 5L, 2);
+            when(members.countPlaceAdminsExcludingMember(2, 5L)).thenReturn(1L);
+
+            service.execute(new UpdateMemberRoleCommand(HEAD_ADMIN, 5L, ActorContext.Role.ROLE_PLACE_ADMIN, 2));
+
+            verify(members).changeRole(5L, ActorContext.Role.ROLE_PLACE_ADMIN, 2);
         }
 
         @Test

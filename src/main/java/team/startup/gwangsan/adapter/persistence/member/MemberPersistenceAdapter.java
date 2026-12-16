@@ -14,6 +14,7 @@ import team.startup.gwangsan.domain.member.exception.NotFoundMemberDetailExcepti
 import team.startup.gwangsan.domain.member.exception.NotFoundMemberException;
 import team.startup.gwangsan.domain.member.model.Member;
 import team.startup.gwangsan.domain.member.model.MemberDetail;
+import team.startup.gwangsan.domain.member.model.MemberRole;
 import team.startup.gwangsan.adapter.persistence.place.PlaceJpaEntity;
 
 import java.util.Collection;
@@ -137,6 +138,11 @@ public class MemberPersistenceAdapter implements LoadMemberPort, SaveMemberPort,
     @Override
     public List<Long> findMemberIdsInPlace(Integer placeId) {
         return memberDetailJpaRepository.findIdsByPlaceId(placeId);
+    }
+
+    @Override
+    public long countByPlaceAndRoleExcludingMember(Integer placeId, MemberRole role, Long excludeMemberId) {
+        return memberDetailJpaRepository.countByPlaceIdAndRoleExcludingMember(placeId, role, excludeMemberId);
     }
 
     @Override

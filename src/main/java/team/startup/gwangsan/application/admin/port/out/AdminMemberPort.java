@@ -35,6 +35,9 @@ public interface AdminMemberPort {
     /** placeId 가 있으면 지점(없으면 PlaceNotFound)을 먼저 바꾸고 역할을 바꾼다. */
     void changeRole(Long memberId, ActorContext.Role role, Integer placeId);
 
+    /** 지정한 지점에서 특정 회원을 제외한 활성 지점 관리자(코디네이터) 수를 반환한다. */
+    long countPlaceAdminsExcludingMember(Integer placeId, Long excludeMemberId);
+
     void changeStatus(Long memberId, AccountStatus status);
 
     /** 관리자 강제 탈퇴. 탈퇴 기록(banned)과 회원 삭제를 현재 트랜잭션에서 수행한다. */

@@ -15,7 +15,9 @@ import org.springframework.web.method.support.ModelAndViewContainer;
 import team.startup.gwangsan.application.admin.data.*;
 import team.startup.gwangsan.application.admin.port.in.*;
 import team.startup.gwangsan.domain.admin.exception.AdminPlaceMismatchException;
+import team.startup.gwangsan.domain.admin.exception.HeadAdminRoleAssignmentForbiddenException;
 import team.startup.gwangsan.domain.admin.exception.NotFoundAdminAlertException;
+import team.startup.gwangsan.domain.admin.exception.PlaceAdminLimitExceededException;
 import team.startup.gwangsan.domain.admin.exception.PlaceIdRequiredForPlaceAdminException;
 import team.startup.gwangsan.domain.admin.exception.RoleChangeForbiddenException;
 import team.startup.gwangsan.domain.admin.model.AlertType;
@@ -260,6 +262,19 @@ class AdminControllerHttpContractTest {
         }
 
         @Test
+        @DisplayName("it_본부 관리자 역할 부여 금지 예외를 403 JSON 으로 매핑한다")
+        void it_maps_head_admin_role_assignment_forbidden_to_403_json() throws Exception {
+            doThrow(new HeadAdminRoleAssignmentForbiddenException()).when(updateMemberRole)
+                    .execute(new UpdateMemberRoleCommand(ADMIN, 11L, ActorContext.Role.ROLE_HEAD_ADMIN, 3));
+
+            mvc.perform(patch("/api/admin/role/11").contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"role\":\"ROLE_HEAD_ADMIN\",\"placeId\":3}"))
+                    .andExpect(status().isForbidden())
+                    .andExpect(jsonPath("$.status").value(403))
+                    .andExpect(jsonPath("$.message").value("본부 관리자 역할은 부여할 수 없습니다."));
+        }
+
+        @Test
         @DisplayName("it_본부 밖 지점 지정 예외를 403 JSON 으로 매핑한다")
         void it_maps_place_mismatch_on_role_change_to_403_json() throws Exception {
             doThrow(new AdminPlaceMismatchException()).when(updateMemberRole)
@@ -283,6 +298,19 @@ class AdminControllerHttpContractTest {
                     .andExpect(status().isBadRequest())
                     .andExpect(jsonPath("$.status").value(400))
                     .andExpect(jsonPath("$.message").value("지점 관리자 지정 시 지점 ID는 필수입니다."));
+        }
+
+        @Test
+        @DisplayName("it_지점당 코디네이터 수 초과 예외를 409 JSON 으로 매핑한다")
+        void it_maps_place_admin_limit_exceeded_to_409_json() throws Exception {
+            doThrow(new PlaceAdminLimitExceededException()).when(updateMemberRole)
+                    .execute(new UpdateMemberRoleCommand(ADMIN, 11L, ActorContext.Role.ROLE_PLACE_ADMIN, 3));
+
+            mvc.perform(patch("/api/admin/role/11").contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"role\":\"ROLE_PLACE_ADMIN\",\"placeId\":3}"))
+                    .andExpect(status().isConflict())
+                    .andExpect(jsonPath("$.status").value(409))
+                    .andExpect(jsonPath("$.message").value("지점 관리자는 지점당 최대 2명까지 지정할 수 있습니다."));
         }
     }
 }

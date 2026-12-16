@@ -89,6 +89,11 @@ public class AdminMemberBridge implements AdminMemberPort {
     }
 
     @Override
+    public long countPlaceAdminsExcludingMember(Integer placeId, Long excludeMemberId) {
+        return memberSummaryQuery.countByPlaceAndRoleExcludingMember(placeId, MemberRole.ROLE_PLACE_ADMIN, excludeMemberId);
+    }
+
+    @Override
     public void changeStatus(Long memberId, AccountStatus status) {
         manageMemberUseCase.changeStatus(memberId, MemberStatus.valueOf(status.name()));
     }
