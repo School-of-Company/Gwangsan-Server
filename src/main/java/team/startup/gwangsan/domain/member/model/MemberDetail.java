@@ -12,7 +12,7 @@ public class MemberDetail {
     private static final int MAX_LIGHT = 100;
 
     private final Long memberId;
-    private final Integer dongId;
+    private Integer dongId;
     private Integer placeId;
     private Integer gwangsan;
     private Integer light;
@@ -24,6 +24,10 @@ public class MemberDetail {
 
     public void updateDescription(String description) {
         this.description = description;
+    }
+
+    public void changeDong(Integer dongId) {
+        this.dongId = dongId;
     }
 
     public void changePlace(Integer placeId) {

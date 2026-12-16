@@ -15,12 +15,15 @@ import team.startup.gwangsan.application.member.port.in.ManageMemberUseCase;
 import team.startup.gwangsan.application.member.port.in.MemberAccountQuery;
 import team.startup.gwangsan.application.member.port.in.MemberSummaryQuery;
 import team.startup.gwangsan.application.member.port.in.WithdrawMemberUseCase;
+import team.startup.gwangsan.application.dong.data.DongResult;
+import team.startup.gwangsan.application.dong.port.in.DongQuery;
 import team.startup.gwangsan.application.place.port.in.PlaceQuery;
 import team.startup.gwangsan.application.post.port.in.ProductStatusUseCase;
 import team.startup.gwangsan.application.trade.data.ApproveTradeCancelCommand;
 import team.startup.gwangsan.application.trade.port.in.ApproveTradeCancelUseCase;
 import team.startup.gwangsan.application.trade.port.in.RejectTradeCancelUseCase;
 import team.startup.gwangsan.application.trade.port.in.TradeCancelQuery;
+import team.startup.gwangsan.domain.auth.exception.DongNotFoundException;
 import team.startup.gwangsan.domain.auth.exception.PlaceNotFoundException;
 import team.startup.gwangsan.domain.common.ActorContext;
 import team.startup.gwangsan.domain.member.exception.NotFoundMemberDetailException;
@@ -169,6 +172,33 @@ class AdminLegacyBridgesTest {
             bridge.withdrawBanned(5L);
 
             verify(withdrawMemberUseCase).execute(new WithdrawMemberCommand(5L, true));
+        }
+
+        @Test
+        @DisplayName("it_동·지점 변경은 member 관리 command 로 위임한다")
+        void it_delegates_location_change() {
+            bridge.changeLocation(5L, 11, 2);
+
+            verify(manageMemberUseCase).changeLocation(5L, 11, 2);
+        }
+    }
+
+    @Nested
+    @DisplayName("AdminPlaceBridge 는")
+    class Describe_place_bridge {
+        private final PlaceQuery placeQuery = mock(PlaceQuery.class);
+        private final DongQuery dongQuery = mock(DongQuery.class);
+        private final AdminPlaceBridge bridge = new AdminPlaceBridge(placeQuery, dongQuery);
+
+        @Test
+        @DisplayName("it_동 이름으로 동 ID 를 찾고 없으면 DongNotFoundException 을 던진다")
+        void it_resolves_dong_id_by_name() {
+            when(dongQuery.findByName("수완동")).thenReturn(Optional.of(new DongResult(11, "수완동")));
+            when(dongQuery.findByName("없는동")).thenReturn(Optional.empty());
+
+            assertThat(bridge.requireDongIdByName("수완동")).isEqualTo(11);
+            assertThatThrownBy(() -> bridge.requireDongIdByName("없는동"))
+                    .isInstanceOf(DongNotFoundException.class);
         }
     }
 

@@ -4,12 +4,16 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import team.startup.gwangsan.application.admin.data.AdjustGwangsanCommand;
+import team.startup.gwangsan.application.admin.data.UpdateMemberLocationCommand;
 import team.startup.gwangsan.application.admin.data.UpdateMemberRoleCommand;
 import team.startup.gwangsan.application.admin.data.UpdateMemberStatusCommand;
 import team.startup.gwangsan.application.admin.port.out.AdminMemberPort;
 import team.startup.gwangsan.application.admin.port.out.AdminPlacePort;
 import team.startup.gwangsan.domain.admin.exception.AdminPlaceMismatchException;
+import team.startup.gwangsan.domain.admin.exception.InvalidMemberLocationUpdateException;
 import team.startup.gwangsan.domain.admin.model.AccountStatus;
+import team.startup.gwangsan.domain.auth.exception.DongNotFoundException;
+import team.startup.gwangsan.domain.auth.exception.PlaceNotFoundException;
 import team.startup.gwangsan.domain.common.ActorContext;
 import team.startup.gwangsan.domain.member.exception.NotFoundMemberException;
 
@@ -143,6 +147,112 @@ class AdminMemberCommandServicesTest {
             assertThatThrownBy(() -> service.execute(new UpdateMemberStatusCommand(PLACE_ADMIN, 5L, AccountStatus.WITHDRAWN)))
                     .isInstanceOf(AdminPlaceMismatchException.class);
             verify(members, never()).withdrawBanned(anyLong());
+        }
+    }
+
+    @Nested
+    @DisplayName("UpdateMemberLocationService 는")
+    class Describe_location {
+        private final UpdateMemberLocationService service = new UpdateMemberLocationService(resolver, members, places);
+
+        @Test
+        @DisplayName("it_동만 전달되면 동만 수정한다")
+        void it_updates_dong_only() {
+            givenAdmins(members, places);
+            givenMemberPlace(members, 5L, OWN_PLACE);
+            when(places.requireDongIdByName("수완동")).thenReturn(11);
+
+            service.execute(new UpdateMemberLocationCommand(PLACE_ADMIN, 5L, "수완동", null));
+
+            verify(members).changeLocation(5L, 11, null);
+            verify(places, never()).requirePlace(any());
+        }
+
+        @Test
+        @DisplayName("it_지점만 전달되면 범위 내 새 지점만 수정한다")
+        void it_updates_place_only() {
+            givenAdmins(members, places);
+            givenMemberPlace(members, 5L, OWN_PLACE);
+            when(places.requirePlace(2)).thenReturn(2);
+
+            service.execute(new UpdateMemberLocationCommand(HEAD_ADMIN, 5L, null, 2));
+
+            verify(places).requirePlace(2);
+            verify(places, never()).requireDongIdByName(any());
+            verify(members).changeLocation(5L, null, 2);
+        }
+
+        @Test
+        @DisplayName("it_동과 지점이 모두 전달되면 둘 다 수정한다")
+        void it_updates_both_dong_and_place() {
+            givenAdmins(members, places);
+            givenMemberPlace(members, 5L, OWN_PLACE);
+            when(places.requirePlace(2)).thenReturn(2);
+            when(places.requireDongIdByName("수완동")).thenReturn(11);
+
+            service.execute(new UpdateMemberLocationCommand(HEAD_ADMIN, 5L, "수완동", 2));
+
+            verify(members).changeLocation(5L, 11, 2);
+        }
+
+        @Test
+        @DisplayName("it_동과 지점이 모두 없으면 InvalidMemberLocationUpdateException 을 던진다")
+        void it_throws_when_both_dong_and_place_missing() {
+            assertThatThrownBy(() -> service.execute(new UpdateMemberLocationCommand(HEAD_ADMIN, 5L, null, null)))
+                    .isInstanceOf(InvalidMemberLocationUpdateException.class);
+            assertThatThrownBy(() -> service.execute(new UpdateMemberLocationCommand(HEAD_ADMIN, 5L, "  ", null)))
+                    .isInstanceOf(InvalidMemberLocationUpdateException.class);
+            verifyNoInteractions(members, places);
+        }
+
+        @Test
+        @DisplayName("it_대상 회원의 현재 지점이 요청자 범위 밖이면 403 예외를 던진다")
+        void it_rejects_target_member_outside_scope() {
+            givenAdmins(members, places);
+            givenMemberPlace(members, 5L, OTHER_PLACE);
+
+            assertThatThrownBy(() -> service.execute(new UpdateMemberLocationCommand(PLACE_ADMIN, 5L, "수완동", null)))
+                    .isInstanceOf(AdminPlaceMismatchException.class);
+            verify(members, never()).changeLocation(anyLong(), any(), any());
+        }
+
+        @Test
+        @DisplayName("it_새 지점이 요청자 범위 밖이면 403 예외를 던진다")
+        void it_rejects_new_place_outside_scope() {
+            givenAdmins(members, places);
+            givenMemberPlace(members, 5L, OWN_PLACE);
+            when(places.requirePlace(OTHER_PLACE)).thenReturn(OTHER_PLACE);
+            when(places.requirePlace(2)).thenReturn(2);
+
+            assertThatThrownBy(() -> service.execute(new UpdateMemberLocationCommand(HEAD_ADMIN, 5L, null, OTHER_PLACE)))
+                    .isInstanceOf(AdminPlaceMismatchException.class);
+            assertThatThrownBy(() -> service.execute(new UpdateMemberLocationCommand(PLACE_ADMIN, 5L, null, 2)))
+                    .isInstanceOf(AdminPlaceMismatchException.class);
+            verify(members, never()).changeLocation(anyLong(), any(), any());
+        }
+
+        @Test
+        @DisplayName("it_존재하지 않는 지점이면 404 PlaceNotFoundException 을 던진다")
+        void it_throws_place_not_found_when_place_missing() {
+            givenAdmins(members, places);
+            givenMemberPlace(members, 5L, OWN_PLACE);
+            when(places.requirePlace(999)).thenThrow(new PlaceNotFoundException());
+
+            assertThatThrownBy(() -> service.execute(new UpdateMemberLocationCommand(HEAD_ADMIN, 5L, null, 999)))
+                    .isInstanceOf(PlaceNotFoundException.class);
+            verify(members, never()).changeLocation(anyLong(), any(), any());
+        }
+
+        @Test
+        @DisplayName("it_존재하지 않는 동이면 404 DongNotFoundException 을 던진다")
+        void it_throws_dong_not_found_when_dong_missing() {
+            givenAdmins(members, places);
+            givenMemberPlace(members, 5L, OWN_PLACE);
+            when(places.requireDongIdByName("없는동")).thenThrow(new DongNotFoundException());
+
+            assertThatThrownBy(() -> service.execute(new UpdateMemberLocationCommand(HEAD_ADMIN, 5L, "없는동", null)))
+                    .isInstanceOf(DongNotFoundException.class);
+            verify(members, never()).changeLocation(anyLong(), any(), any());
         }
     }
 }

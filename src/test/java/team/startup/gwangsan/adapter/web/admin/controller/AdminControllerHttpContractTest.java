@@ -14,9 +14,12 @@ import org.springframework.web.method.support.HandlerMethodArgumentResolver;
 import org.springframework.web.method.support.ModelAndViewContainer;
 import team.startup.gwangsan.application.admin.data.*;
 import team.startup.gwangsan.application.admin.port.in.*;
+import team.startup.gwangsan.domain.admin.exception.AdminPlaceMismatchException;
+import team.startup.gwangsan.domain.admin.exception.InvalidMemberLocationUpdateException;
 import team.startup.gwangsan.domain.admin.model.AlertType;
 import team.startup.gwangsan.domain.admin.exception.NotFoundAdminAlertException;
 import team.startup.gwangsan.domain.admin.model.AccountStatus;
+import team.startup.gwangsan.domain.auth.exception.DongNotFoundException;
 import team.startup.gwangsan.domain.common.ActorContext;
 import team.startup.gwangsan.infrastructure.web.GlobalExceptionHandler;
 
@@ -36,6 +39,7 @@ class AdminControllerHttpContractTest {
     private FindAdminAlertsQuery findAlerts;
     private UpdateMemberRoleUseCase updateMemberRole;
     private UpdateMemberStatusUseCase updateMemberStatus;
+    private UpdateMemberLocationUseCase updateMemberLocation;
     private AdjustGwangsanUseCase adjustGwangsan;
     private SignInAdminUseCase signIn;
     private RejectAdminAlertUseCase rejectAlert;
@@ -68,8 +72,10 @@ class AdminControllerHttpContractTest {
         deleteAlert = mock(DeleteAdminAlertUseCase.class);
         approveTradeCancel = mock(ApproveTradeCancelUseCase.class);
         adjustGwangsan = mock(AdjustGwangsanUseCase.class);
+        updateMemberLocation = mock(UpdateMemberLocationUseCase.class);
         mvc = MockMvcBuilders.standaloneSetup(new AdminController(findAlerts, updateMemberRole, signIn,
-                        updateMemberStatus, rejectAlert, verifySignUp, deleteAlert, approveTradeCancel, adjustGwangsan))
+                        updateMemberStatus, rejectAlert, verifySignUp, deleteAlert, approveTradeCancel,
+                        adjustGwangsan, updateMemberLocation))
                 .setCustomArgumentResolvers(new FixedActorResolver())
                 .setControllerAdvice(new GlobalExceptionHandler())
                 .build();
@@ -202,6 +208,63 @@ class AdminControllerHttpContractTest {
                     .andExpect(jsonPath("$.message").value("잘못된 요청입니다."));
 
             verifyNoInteractions(updateMemberRole);
+        }
+
+        @Test
+        void it_binds_member_location_and_returns_no_content() throws Exception {
+            mvc.perform(patch("/api/admin/member/11/location").contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"dongName\":\"수완동\",\"placeId\":2}"))
+                    .andExpect(status().isNoContent()).andExpect(content().string(""));
+
+            verify(updateMemberLocation).execute(new UpdateMemberLocationCommand(ADMIN, 11L, "수완동", 2));
+        }
+
+        @Test
+        void it_binds_member_location_with_dong_only() throws Exception {
+            mvc.perform(patch("/api/admin/member/11/location").contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"dongName\":\"수완동\"}"))
+                    .andExpect(status().isNoContent()).andExpect(content().string(""));
+
+            verify(updateMemberLocation).execute(new UpdateMemberLocationCommand(ADMIN, 11L, "수완동", null));
+        }
+
+        @Test
+        void it_binds_member_location_with_place_only() throws Exception {
+            mvc.perform(patch("/api/admin/member/11/location").contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"placeId\":2}"))
+                    .andExpect(status().isNoContent()).andExpect(content().string(""));
+
+            verify(updateMemberLocation).execute(new UpdateMemberLocationCommand(ADMIN, 11L, null, 2));
+        }
+
+        @Test
+        void it_maps_empty_member_location_to_specific_message() throws Exception {
+            doThrow(new InvalidMemberLocationUpdateException()).when(updateMemberLocation)
+                    .execute(new UpdateMemberLocationCommand(ADMIN, 11L, null, null));
+
+            mvc.perform(patch("/api/admin/member/11/location").contentType(MediaType.APPLICATION_JSON)
+                            .content("{}"))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.status").value(400))
+                    .andExpect(jsonPath("$.message").value("수정할 동 또는 지점을 하나 이상 입력해야 합니다."));
+        }
+
+        @Test
+        void it_maps_location_scope_mismatch_and_dong_not_found_to_error_json() throws Exception {
+            doThrow(new AdminPlaceMismatchException()).when(updateMemberLocation)
+                    .execute(new UpdateMemberLocationCommand(ADMIN, 11L, null, 9));
+            doThrow(new DongNotFoundException()).when(updateMemberLocation)
+                    .execute(new UpdateMemberLocationCommand(ADMIN, 11L, "없는동", null));
+
+            mvc.perform(patch("/api/admin/member/11/location").contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"placeId\":9}"))
+                    .andExpect(status().isForbidden())
+                    .andExpect(jsonPath("$.status").value(403));
+
+            mvc.perform(patch("/api/admin/member/11/location").contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"dongName\":\"없는동\"}"))
+                    .andExpect(status().isNotFound())
+                    .andExpect(jsonPath("$.status").value(404));
         }
     }
 
