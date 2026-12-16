@@ -15,6 +15,7 @@ import org.springframework.web.method.support.ModelAndViewContainer;
 import team.startup.gwangsan.application.admin.data.*;
 import team.startup.gwangsan.application.admin.port.in.*;
 import team.startup.gwangsan.domain.admin.exception.AdminPlaceMismatchException;
+import team.startup.gwangsan.domain.admin.exception.InvalidMemberLocationUpdateException;
 import team.startup.gwangsan.domain.admin.model.AlertType;
 import team.startup.gwangsan.domain.admin.exception.NotFoundAdminAlertException;
 import team.startup.gwangsan.domain.admin.model.AccountStatus;
@@ -237,14 +238,15 @@ class AdminControllerHttpContractTest {
         }
 
         @Test
-        void it_rejects_empty_member_location_before_service_call() throws Exception {
+        void it_maps_empty_member_location_to_specific_message() throws Exception {
+            doThrow(new InvalidMemberLocationUpdateException()).when(updateMemberLocation)
+                    .execute(new UpdateMemberLocationCommand(ADMIN, 11L, null, null));
+
             mvc.perform(patch("/api/admin/member/11/location").contentType(MediaType.APPLICATION_JSON)
                             .content("{}"))
                     .andExpect(status().isBadRequest())
                     .andExpect(jsonPath("$.status").value(400))
-                    .andExpect(jsonPath("$.message").value("잘못된 요청입니다."));
-
-            verifyNoInteractions(updateMemberLocation);
+                    .andExpect(jsonPath("$.message").value("수정할 동 또는 지점을 하나 이상 입력해야 합니다."));
         }
 
         @Test
