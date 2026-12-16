@@ -4,12 +4,17 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Component;
 import team.startup.gwangsan.application.member.data.BalanceMismatch;
+import team.startup.gwangsan.application.member.data.ReconcileResult;
+import team.startup.gwangsan.application.member.data.ReconcileRule;
 import team.startup.gwangsan.application.member.port.out.GwangsanBalancePort;
 import team.startup.gwangsan.domain.member.exception.DuplicateGwangsanLedgerException;
 import team.startup.gwangsan.domain.member.exception.NotFoundMemberDetailException;
 import team.startup.gwangsan.domain.member.model.GwangsanLedgerType;
 
+import java.util.EnumMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Optional;
 
 /**
  * 잔액은 엔티티 값이 아니라 UPDATE … SET gwangsan = gwangsan + :delta 로 바꾼다.
@@ -41,10 +46,32 @@ public class GwangsanBalancePersistenceAdapter implements GwangsanBalancePort {
     }
 
     @Override
-    public List<BalanceMismatch> findMismatches() {
-        return gwangsanLedgerJpaRepository.findMismatches().stream()
+    public Optional<Integer> findCompletedTradeAmount(long tradeCompleteId, long sellerId) {
+        return gwangsanLedgerJpaRepository.findTradeCompleteAmount(tradeCompleteId, sellerId);
+    }
+
+    @Override
+    public ReconcileResult reconcile() {
+        List<BalanceMismatch> mismatches = gwangsanLedgerJpaRepository.findMismatches().stream()
                 .map(row -> new BalanceMismatch(((Number) row[0]).longValue(), ((Number) row[1]).intValue(),
                         ((Number) row[2]).longValue()))
                 .toList();
+
+        Map<ReconcileRule, Long> counts = new EnumMap<>(ReconcileRule.class);
+        counts.put(ReconcileRule.BALANCE_MATCHES_LEDGER, (long) mismatches.size());
+        counts.put(ReconcileRule.BALANCE_AFTER_CONTINUITY,
+                gwangsanLedgerJpaRepository.countLatestBalanceAfterMismatches()
+                        + gwangsanLedgerJpaRepository.countBalanceAfterContinuityViolations());
+        counts.put(ReconcileRule.TRANSFER_ZERO_SUM, gwangsanLedgerJpaRepository.countTransferZeroSumViolations());
+        counts.put(ReconcileRule.TRADE_LEDGER_BIJECTION,
+                gwangsanLedgerJpaRepository.countCompletedTradeMissingLedger()
+                        + gwangsanLedgerJpaRepository.countOrphanTradeCompleteLedger()
+                        + gwangsanLedgerJpaRepository.countApprovedCancelMissingLedger()
+                        + gwangsanLedgerJpaRepository.countOrphanTradeCancelLedger());
+        counts.put(ReconcileRule.CANCEL_AMOUNT_MATCHES_COMPLETE, gwangsanLedgerJpaRepository.countCancelAmountMismatches());
+        counts.put(ReconcileRule.TOTAL_SUPPLY_CONSERVATION, gwangsanLedgerJpaRepository.countTotalSupplyViolations());
+        counts.put(ReconcileRule.LEDGER_FORMAT_VALID, gwangsanLedgerJpaRepository.countFormatViolations());
+
+        return new ReconcileResult(mismatches, Map.copyOf(counts));
     }
 }
