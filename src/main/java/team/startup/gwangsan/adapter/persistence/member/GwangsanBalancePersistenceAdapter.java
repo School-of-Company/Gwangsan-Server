@@ -46,8 +46,8 @@ public class GwangsanBalancePersistenceAdapter implements GwangsanBalancePort {
     }
 
     @Override
-    public Optional<Integer> findCompletedTradeAmount(long tradeCompleteId) {
-        return gwangsanLedgerJpaRepository.findTradeCompleteAmount(tradeCompleteId);
+    public Optional<Integer> findCompletedTradeAmount(long tradeCompleteId, long sellerId) {
+        return gwangsanLedgerJpaRepository.findTradeCompleteAmount(tradeCompleteId, sellerId);
     }
 
     @Override

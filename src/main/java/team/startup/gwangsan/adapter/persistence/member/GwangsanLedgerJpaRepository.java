@@ -100,37 +100,34 @@ public interface GwangsanLedgerJpaRepository extends JpaRepository<GwangsanLedge
             """, nativeQuery = true)
     long countOrphanTradeCancelLedger();
 
-    /** R5: 철회 원장 환불액과 같은 거래의 완료 원장 이동액이 다른 건수. */
+    /** R5: 철회 원장 환불액과 같은 거래의 완료 원장 이동액이 다른 건수(0광산·음수 포함). */
     @Query(value = """
-            SELECT COUNT(*)
+            SELECT COUNT(DISTINCT c.trade_cancel_id)
             FROM tbl_trade_cancel c
             JOIN tbl_gwangsan_ledger refund ON refund.type = 'TRADE_CANCEL'
-                 AND refund.ref_id = c.trade_cancel_id AND refund.amount > 0
+                 AND refund.ref_id = c.trade_cancel_id
             JOIN tbl_gwangsan_ledger done ON done.type = 'TRADE_COMPLETE'
-                 AND done.ref_id = c.trade_id AND done.amount > 0
-            WHERE refund.amount <> done.amount
+                 AND done.ref_id = c.trade_id
+                 AND done.member_id = refund.member_id
+            WHERE refund.amount <> -done.amount
             """, nativeQuery = true)
     long countCancelAmountMismatches();
 
     /**
      * R6: 총량 보존 위반 여부(0 또는 1).
-     * V15 기준선 테이블에 기록된 과거 탈퇴 회원의 고아 원장은 제외하고,
-     * 발행·소멸 유형(OPENING_BALANCE, SIGNUP_REWARD, RECOMMENDER_REWARD, ADMIN_ADJUST, WITHDRAWAL, REJOIN_RESTORE) 합이
-     * 현재 회원 잔액 합과 일치하는지 검사한다.
+     * V15 기준선 테이블에 기록된 과거 탈퇴 회원의 원장을 제외하고,
+     * 기준선 밖 회원의 원장 전체 합이 현재 회원 잔액 합과 일치하는지 검사한다.
+     * 거래 원장은 양쪽이 모두 기준선 밖이면 합이 0 이고, 기준선 회원과의 거래분은 상대방 행에 남는다.
      */
     @Query(value = """
             SELECT CASE
                 WHEN (
                     SELECT COALESCE(SUM(l.amount), 0)
                     FROM tbl_gwangsan_ledger l
-                    WHERE l.type IN (
-                        'OPENING_BALANCE', 'SIGNUP_REWARD', 'RECOMMENDER_REWARD',
-                        'ADMIN_ADJUST', 'WITHDRAWAL', 'REJOIN_RESTORE'
+                    WHERE NOT EXISTS (
+                        SELECT 1 FROM tbl_gwangsan_ledger_orphan_baseline b
+                        WHERE b.member_id = l.member_id
                     )
-                      AND NOT EXISTS (
-                          SELECT 1 FROM tbl_gwangsan_ledger_orphan_baseline b
-                          WHERE b.member_id = l.member_id
-                      )
                 ) <> (
                     SELECT COALESCE(SUM(d.gwangsan), 0)
                     FROM tbl_member_detail d
@@ -141,12 +138,16 @@ public interface GwangsanLedgerJpaRepository extends JpaRepository<GwangsanLedge
 
     /**
      * R7: 원장 형식 위반 건수.
-     * 금액 0 은 OPENING_BALANCE / SIGNUP_REWARD / REJOIN_RESTORE / WITHDRAWAL 에 한해 허용한다.
+     * 금액 0 은 OPENING_BALANCE / SIGNUP_REWARD / REJOIN_RESTORE / WITHDRAWAL 및
+     * 0광산 거래(TRADE_COMPLETE / TRADE_CANCEL)에 한해 허용한다.
      */
     @Query(value = """
             SELECT COUNT(*)
             FROM tbl_gwangsan_ledger
-            WHERE (amount = 0 AND type NOT IN ('OPENING_BALANCE', 'SIGNUP_REWARD', 'REJOIN_RESTORE', 'WITHDRAWAL'))
+            WHERE (amount = 0 AND type NOT IN (
+                      'OPENING_BALANCE', 'SIGNUP_REWARD', 'REJOIN_RESTORE', 'WITHDRAWAL',
+                      'TRADE_COMPLETE', 'TRADE_CANCEL'
+                  ))
                OR (type <> 'ADMIN_ADJUST' AND ref_id IS NULL)
                OR (type IN ('SIGNUP_REWARD', 'REJOIN_RESTORE', 'WITHDRAWAL') AND ref_id <> member_id)
                OR type NOT IN (
@@ -157,12 +158,12 @@ public interface GwangsanLedgerJpaRepository extends JpaRepository<GwangsanLedge
             """, nativeQuery = true)
     long countFormatViolations();
 
-    /** 완료 거래 원장(TRADE_COMPLETE)에서 실제 이동한 양수 금액을 읽는다. V14 이전 거래는 비어 있을 수 있다. */
+    /** 완료 거래 원장(TRADE_COMPLETE)에서 판매자 행의 이동 금액을 읽는다(0광산 포함). V14 이전 거래는 비어 있을 수 있다. */
     @Query(value = """
             SELECT amount
             FROM tbl_gwangsan_ledger
-            WHERE type = 'TRADE_COMPLETE' AND ref_id = :tradeCompleteId AND amount > 0
-            LIMIT 1
+            WHERE type = 'TRADE_COMPLETE' AND ref_id = :tradeCompleteId AND member_id = :sellerId
             """, nativeQuery = true)
-    Optional<Integer> findTradeCompleteAmount(@Param("tradeCompleteId") long tradeCompleteId);
+    Optional<Integer> findTradeCompleteAmount(@Param("tradeCompleteId") long tradeCompleteId,
+                                              @Param("sellerId") long sellerId);
 }

@@ -38,7 +38,7 @@ public class TradeCancelApplier {
         tradeCancel.approve();
 
         long productId = tradeComplete.productId();
-        int gwangsan = tradeMemberPort.findCompletedTradeAmount(tradeComplete.id())
+        int gwangsan = tradeMemberPort.findCompletedTradeAmount(tradeComplete.id(), tradeComplete.sellerId())
                 .orElseGet(() -> tradeProductPort.find(productId).gwangsan());
         tradeMemberPort.transferForCancel(tradeComplete.sellerId(), tradeComplete.buyerId(), gwangsan, tradeCancel.id());
 

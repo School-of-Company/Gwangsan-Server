@@ -330,6 +330,29 @@ class ReconcileGwangsanServiceIntegrationTest {
             assertThat(result.violationCount(ReconcileRule.TOTAL_SUPPLY_CONSERVATION)).isZero();
             assertThat(result.hasViolations()).isFalse();
         }
+
+        @Test
+        @DisplayName("기준선 회원이 V14 이후 다른 회원과 거래한 뒤 탈퇴해도 R6 이 0건이다")
+        void it_passes_when_baseline_member_traded_with_active_member_before_withdrawal() {
+            long baselineMember = persistMember(0);
+            long activeMember = persistMember(0);
+            long tradeId = persistTrade(baselineMember, activeMember, TradeStatus.COMPLETED, LocalDateTime.now());
+            tx(() -> {
+                changeGwangsanUseCase.credit(baselineMember, 10_000, GwangsanLedgerType.OPENING_BALANCE, baselineMember);
+                changeGwangsanUseCase.credit(activeMember, 5_000, GwangsanLedgerType.OPENING_BALANCE, activeMember);
+                changeGwangsanUseCase.transfer(baselineMember, activeMember, 1_000, GwangsanLedgerType.TRADE_COMPLETE, tradeId);
+            });
+            // V15 이전 탈퇴: WITHDRAWAL 원장 없이 상세만 삭제되고 기준선 테이블에 등록됨
+            jdbcTemplate.update("DELETE FROM tbl_member_detail WHERE member_id = ?", baselineMember);
+            jdbcTemplate.update(
+                    "INSERT INTO tbl_gwangsan_ledger_orphan_baseline (member_id, recorded_at) VALUES (?, NOW(6))",
+                    baselineMember);
+
+            ReconcileResult result = tx(() -> reconcileGwangsanUseCase.execute());
+
+            assertThat(result.violationCount(ReconcileRule.TOTAL_SUPPLY_CONSERVATION)).isZero();
+            assertThat(result.hasViolations()).isFalse();
+        }
     }
 
     @Nested
@@ -375,6 +398,25 @@ class ReconcileGwangsanServiceIntegrationTest {
             ReconcileResult result = tx(() -> reconcileGwangsanUseCase.execute());
 
             assertThat(result.violationCount(ReconcileRule.LEDGER_FORMAT_VALID)).isZero();
+            assertThat(result.hasViolations()).isFalse();
+        }
+
+        @Test
+        @DisplayName("0광산 거래의 TRADE_COMPLETE 와 TRADE_CANCEL 은 정상 0건이다")
+        void it_allows_zero_amount_trade_complete_and_cancel() {
+            long buyer = persistMember(0);
+            long seller = persistMember(0);
+            long tradeId = persistTrade(buyer, seller, TradeStatus.ROLLED_BACK, LocalDateTime.now());
+            long cancelId = persistCancel(tradeId, buyer, TradeCancelStatus.APPROVED);
+            tx(() -> {
+                changeGwangsanUseCase.transfer(buyer, seller, 0, GwangsanLedgerType.TRADE_COMPLETE, tradeId);
+                changeGwangsanUseCase.transfer(seller, buyer, 0, GwangsanLedgerType.TRADE_CANCEL, cancelId);
+            });
+
+            ReconcileResult result = tx(() -> reconcileGwangsanUseCase.execute());
+
+            assertThat(result.violationCount(ReconcileRule.LEDGER_FORMAT_VALID)).isZero();
+            assertThat(result.violationCount(ReconcileRule.CANCEL_AMOUNT_MATCHES_COMPLETE)).isZero();
             assertThat(result.hasViolations()).isFalse();
         }
     }

@@ -89,7 +89,7 @@ class TradeCancelRefundAmountIntegrationTest {
     @Test
     @DisplayName("완료 후 상품 가격을 수정하고 철회해도 완료 원장 금액으로 환불된다")
     void it_refunds_completed_ledger_amount_even_after_product_price_update() {
-        Fixture f = fixture();
+        Fixture f = fixture(ORIGINAL_PRICE, 10_001L);
 
         // 1. 거래 완료 (3,000 광산: buyer -3,000, seller +3,000)
         requestTradeCompletionService.execute(new TradeCompletionCommand(f.sellerId, f.productId, f.buyerId));
@@ -113,16 +113,50 @@ class TradeCancelRefundAmountIntegrationTest {
         assertThat(gwangsanOf(f.buyerId)).isEqualTo(INITIAL_BALANCE);
         assertThat(gwangsanOf(f.sellerId)).isEqualTo(INITIAL_BALANCE);
         Integer refundedAmount = jdbc.queryForObject(
-                "SELECT amount FROM tbl_gwangsan_ledger WHERE type = 'TRADE_CANCEL' AND ref_id = ? AND amount > 0",
-                Integer.class, cancelId);
+                "SELECT amount FROM tbl_gwangsan_ledger WHERE type = 'TRADE_CANCEL' AND ref_id = ? AND member_id = ?",
+                Integer.class, cancelId, f.buyerId);
         assertThat(refundedAmount).isEqualTo(ORIGINAL_PRICE);
+    }
+
+    @Test
+    @DisplayName("0광산 거래 완료 후 상품 가격을 수정하고 철회해도 0광산으로 환불된다")
+    void it_refunds_zero_when_zero_gwangsan_trade_is_cancelled_after_price_update() {
+        Fixture f = fixture(0, 20_001L);
+
+        // 1. 0광산 거래 완료
+        requestTradeCompletionService.execute(new TradeCompletionCommand(f.sellerId, f.productId, f.buyerId));
+        assertThat(gwangsanOf(f.buyerId)).isEqualTo(INITIAL_BALANCE);
+        assertThat(gwangsanOf(f.sellerId)).isEqualTo(INITIAL_BALANCE);
+
+        // 2. 완료된 상품의 가격을 0 -> 8,000 으로 수정
+        updateProductService.execute(new UpdateProductCommand(
+                f.sellerId, f.productId, Type.SERVICE, Mode.GIVER, "가격 변경 상품", "설명", UPDATED_PRICE, List.of()));
+
+        // 3. 거래 철회 요청 및 승인
+        requestTradeCancelService.execute(new RequestTradeCancelCommand(f.sellerId, f.productId, "철회 사유", List.of()));
+        long cancelId = jdbc.queryForObject(
+                "SELECT trade_cancel_id FROM tbl_trade_cancel WHERE status = 'PENDING' AND member_id = ?",
+                Long.class, f.sellerId);
+        approveTradeCancelService.execute(new ApproveTradeCancelCommand(cancelId, (buyerId, sellerId) -> {}));
+
+        // 4. 0광산 완료 원장이 있으므로 상품 현재가(8,000)로 fallback 하지 않고 0광산으로 환불된다
+        assertThat(gwangsanOf(f.buyerId)).isEqualTo(INITIAL_BALANCE);
+        assertThat(gwangsanOf(f.sellerId)).isEqualTo(INITIAL_BALANCE);
+        Integer buyerRefund = jdbc.queryForObject(
+                "SELECT amount FROM tbl_gwangsan_ledger WHERE type = 'TRADE_CANCEL' AND ref_id = ? AND member_id = ?",
+                Integer.class, cancelId, f.buyerId);
+        Integer sellerRefund = jdbc.queryForObject(
+                "SELECT amount FROM tbl_gwangsan_ledger WHERE type = 'TRADE_CANCEL' AND ref_id = ? AND member_id = ?",
+                Integer.class, cancelId, f.sellerId);
+        assertThat(buyerRefund).isZero();
+        assertThat(sellerRefund).isZero();
     }
 
     private int gwangsanOf(long memberId) {
         return jdbc.queryForObject("SELECT gwangsan FROM tbl_member_detail WHERE member_id = ?", Integer.class, memberId);
     }
 
-    private Fixture fixture() {
+    private Fixture fixture(int productPrice, long baseMessageId) {
         return new TransactionTemplate(transactionManager).execute(status -> {
             String suffix = UUID.randomUUID().toString().substring(0, 8);
             HeadJpaEntity head = new HeadJpaEntity("본부" + suffix);
@@ -144,15 +178,15 @@ class TradeCancelRefundAmountIntegrationTest {
                     .gwangsan(INITIAL_BALANCE).light(0).description("").build());
 
             Product product = Product.builder().member(seller).title("상품" + suffix).description("설명")
-                    .gwangsan(ORIGINAL_PRICE).type(Type.SERVICE).mode(Mode.GIVER).status(ProductStatus.ONGOING).build();
+                    .gwangsan(productPrice).type(Type.SERVICE).mode(Mode.GIVER).status(ProductStatus.ONGOING).build();
             em.persist(product);
 
             ChatRoomJpaEntity room = ChatRoomJpaEntity.builder().product(product).buyer(buyer).seller(seller)
                     .isActive(true).createdAt(LocalDateTime.now()).build();
             em.persist(room);
-            em.persist(ChatMessageJpaEntity.builder().id(10_001L).room(room).sender(buyer)
+            em.persist(ChatMessageJpaEntity.builder().id(baseMessageId).room(room).sender(buyer)
                     .content("거래해요").messageType(MessageType.TEXT).checked(false).createdAt(LocalDateTime.now()).build());
-            em.persist(ChatMessageJpaEntity.builder().id(10_002L).room(room).sender(seller)
+            em.persist(ChatMessageJpaEntity.builder().id(baseMessageId + 1).room(room).sender(seller)
                     .content("좋아요").messageType(MessageType.TEXT).checked(false).createdAt(LocalDateTime.now()).build());
             em.flush();
             return new Fixture(seller.getId(), buyer.getId(), product.getId());

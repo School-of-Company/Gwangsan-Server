@@ -16,7 +16,7 @@ public class GwangsanLedgerQueryService implements GwangsanLedgerQuery {
 
     @Override
     @Transactional(readOnly = true)
-    public Optional<Integer> findCompletedTradeAmount(long tradeCompleteId) {
-        return gwangsanBalancePort.findCompletedTradeAmount(tradeCompleteId);
+    public Optional<Integer> findCompletedTradeAmount(long tradeCompleteId, long sellerId) {
+        return gwangsanBalancePort.findCompletedTradeAmount(tradeCompleteId, sellerId);
     }
 }

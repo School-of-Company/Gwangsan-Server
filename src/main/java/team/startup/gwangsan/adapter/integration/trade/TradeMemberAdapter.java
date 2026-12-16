@@ -36,8 +36,8 @@ public class TradeMemberAdapter implements TradeMemberPort {
     }
 
     @Override
-    public Optional<Integer> findCompletedTradeAmount(long tradeCompleteId) {
-        return gwangsanLedgerQuery.findCompletedTradeAmount(tradeCompleteId);
+    public Optional<Integer> findCompletedTradeAmount(long tradeCompleteId, long sellerId) {
+        return gwangsanLedgerQuery.findCompletedTradeAmount(tradeCompleteId, sellerId);
     }
 
     @Override
