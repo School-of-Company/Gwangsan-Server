@@ -306,6 +306,20 @@ class TradeCancelServicesTest {
         }
 
         @Test
+        @DisplayName("완료 원장에 금액이 있으면 상품 현재가 대신 완료 원장 금액으로 환불한다")
+        void it_prefers_completed_ledger_amount_over_current_product_price() {
+            TradeCancel cancel = pendingCancel(BUYER);
+            TradeComplete trade = completed();
+            when(tradeMemberPort.findCompletedTradeAmount(TRADE)).thenReturn(Optional.of(3_000));
+            when(tradeChatPort.findRoomId(PRODUCT, BUYER, SELLER)).thenReturn(Optional.empty());
+
+            realApplier().apply(cancel, trade);
+
+            verify(tradeMemberPort).transferForCancel(SELLER, BUYER, 3_000, CANCEL);
+            verify(tradeProductPort, never()).find(PRODUCT);
+        }
+
+        @Test
         @DisplayName("채팅방이 없으면 상태를 전달하지 않는다")
         void it_skips_publish_without_room() {
             when(tradeProductPort.find(PRODUCT)).thenReturn(new TradeProduct(PRODUCT, SELLER, true, ProductPhase.COMPLETED, GWANGSAN));

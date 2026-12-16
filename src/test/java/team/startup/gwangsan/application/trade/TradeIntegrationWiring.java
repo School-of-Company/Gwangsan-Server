@@ -22,6 +22,7 @@ import team.startup.gwangsan.adapter.persistence.trade.TradeCancelPersistenceAda
 import team.startup.gwangsan.adapter.persistence.trade.TradeCompletePersistenceAdapter;
 import team.startup.gwangsan.application.alert.service.CreateAlertService;
 import team.startup.gwangsan.application.member.service.ChangeGwangsanService;
+import team.startup.gwangsan.application.member.service.GwangsanLedgerQueryService;
 import team.startup.gwangsan.application.member.service.MemberAccountService;
 import team.startup.gwangsan.application.post.service.PendingReservationService;
 import team.startup.gwangsan.application.post.service.ProductPublicQueryService;
@@ -50,7 +51,7 @@ import team.startup.gwangsan.application.suspend.service.SuspensionQueryService;
         TradeImageAdapter.class, ImageQueryService.class, ImagePersistenceAdapter.class,
         ProductStatusService.class, ProductPublicQueryService.class, PendingReservationService.class,
         ProductPersistenceAdapter.class, ProductImagePersistenceAdapter.class, ReservationPersistenceAdapter.class,
-        ChangeGwangsanService.class, GwangsanBalancePersistenceAdapter.class, MemberAccountService.class, MemberPersistenceAdapter.class,
+        ChangeGwangsanService.class, GwangsanLedgerQueryService.class, GwangsanBalancePersistenceAdapter.class, MemberAccountService.class, MemberPersistenceAdapter.class,
         CreateAlertService.class, AlertPersistenceAdapter.class, AlertSourceAdapter.class, TradeSummaryService.class,
         ReviewSummaryService.class, ReviewPersistenceAdapter.class,
         NoticePublicQueryService.class, NoticePersistenceAdapter.class,
