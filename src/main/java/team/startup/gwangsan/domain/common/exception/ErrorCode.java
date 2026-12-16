@@ -73,6 +73,8 @@ public enum ErrorCode {
     // admin
     NOT_FOUND_ALERT_TYPE(404, "존재하지 않는 Alert Type 입니다."),
     NOT_FOUND_ADMIN_ALERT(404, "존재하지 않는 어드민 알림입니다."),
+    ROLE_CHANGE_FORBIDDEN(403, "본부 관리자만 역할을 변경할 수 있습니다."),
+    PLACE_ID_REQUIRED_FOR_PLACE_ADMIN(400, "지점 관리자 지정 시 지점 ID는 필수입니다."),
 
     // server
     INTERNAL_SERVER_ERROR(500, "예기치 못한 서버 에러가 발생했습니다."),

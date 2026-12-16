@@ -9,6 +9,8 @@ import team.startup.gwangsan.application.admin.data.UpdateMemberStatusCommand;
 import team.startup.gwangsan.application.admin.port.out.AdminMemberPort;
 import team.startup.gwangsan.application.admin.port.out.AdminPlacePort;
 import team.startup.gwangsan.domain.admin.exception.AdminPlaceMismatchException;
+import team.startup.gwangsan.domain.admin.exception.PlaceIdRequiredForPlaceAdminException;
+import team.startup.gwangsan.domain.admin.exception.RoleChangeForbiddenException;
 import team.startup.gwangsan.domain.admin.model.AccountStatus;
 import team.startup.gwangsan.domain.common.ActorContext;
 import team.startup.gwangsan.domain.member.exception.NotFoundMemberException;
@@ -94,12 +96,45 @@ class AdminMemberCommandServicesTest {
         }
 
         @Test
-        @DisplayName("it_다른 지점 회원이면 변경하지 않는다")
+        @DisplayName("it_코디네이터가 역할을 변경하려 하면 403 예외를 던진다")
+        void it_rejects_role_change_by_place_admin() {
+            givenAdmins(members, places);
+            givenMemberPlace(members, 5L, OWN_PLACE);
+
+            assertThatThrownBy(() -> service.execute(new UpdateMemberRoleCommand(PLACE_ADMIN, 5L, ActorContext.Role.ROLE_HEAD_ADMIN, OWN_PLACE)))
+                    .isInstanceOf(RoleChangeForbiddenException.class);
+            verifyNoInteractions(members);
+        }
+
+        @Test
+        @DisplayName("it_코디네이터로 지정할 때 placeId 가 없으면 400 예외를 던진다")
+        void it_rejects_place_admin_without_place_id() {
+            givenAdmins(members, places);
+            givenMemberPlace(members, 5L, OWN_PLACE);
+
+            assertThatThrownBy(() -> service.execute(new UpdateMemberRoleCommand(HEAD_ADMIN, 5L, ActorContext.Role.ROLE_PLACE_ADMIN, null)))
+                    .isInstanceOf(PlaceIdRequiredForPlaceAdminException.class);
+            verifyNoInteractions(members);
+        }
+
+        @Test
+        @DisplayName("it_사무국이 본부 밖 지점으로 지정하려 하면 403 예외를 던진다")
+        void it_rejects_new_place_outside_head_scope() {
+            givenAdmins(members, places);
+            givenMemberPlace(members, 5L, OWN_PLACE);
+
+            assertThatThrownBy(() -> service.execute(new UpdateMemberRoleCommand(HEAD_ADMIN, 5L, ActorContext.Role.ROLE_PLACE_ADMIN, OTHER_PLACE)))
+                    .isInstanceOf(AdminPlaceMismatchException.class);
+            verify(members, never()).changeRole(anyLong(), any(), any());
+        }
+
+        @Test
+        @DisplayName("it_본부 밖 지점 회원이면 변경하지 않는다")
         void it_rejects_other_place() {
             givenAdmins(members, places);
             givenMemberPlace(members, 5L, OTHER_PLACE);
 
-            assertThatThrownBy(() -> service.execute(new UpdateMemberRoleCommand(PLACE_ADMIN, 5L, ActorContext.Role.ROLE_USER, null)))
+            assertThatThrownBy(() -> service.execute(new UpdateMemberRoleCommand(HEAD_ADMIN, 5L, ActorContext.Role.ROLE_USER, null)))
                     .isInstanceOf(AdminPlaceMismatchException.class);
             verify(members, never()).changeRole(anyLong(), any(), any());
         }
