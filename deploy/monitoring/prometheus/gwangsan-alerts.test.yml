@@ -228,11 +228,12 @@ tests:
         alertname: 원장대사위반
         exp_alerts: []
 
-  # 원장 대사 미실행: 마지막 성공 시각이 25시간(90000초)을 넘겨 5분 유지되면 발생.
+  # 원장 대사 미실행: 기동 시각(t=0)으로 초기화된 뒤 25시간(90000초) 동안 한 번도 성공하지 못하면 5분 유지 후 발생,
+  # 이후 대사가 성공해 타임스탬프가 갱신되면 해제.
   - interval: 1m
     input_series:
       - series: 'gwangsan_ledger_reconcile_timestamp_seconds{environment="production"}'
-        values: '0x1600'
+        values: '0x1520 91200x10'
     alert_rule_test:
       - eval_time: 24h
         alertname: 원장대사미실행
@@ -245,3 +246,6 @@ tests:
               summary: "[광산][주의] 광산 원장 대사 25시간 미실행"
               description: "마지막 원장 대사 성공이 1d 1h 10m 0s 전입니다. 스케줄러 동작과 API 오류 로그를 확인하세요."
               dashboard: /d/gwangsan-data
+      - eval_time: 25h25m
+        alertname: 원장대사미실행
+        exp_alerts: []
