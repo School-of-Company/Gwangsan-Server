@@ -81,6 +81,11 @@ public class AdminMemberBridge implements AdminMemberPort {
     }
 
     @Override
+    public void creditRejoinRestore(Long memberId, int gwangsan) {
+        changeGwangsanUseCase.credit(memberId, gwangsan, GwangsanLedgerType.REJOIN_RESTORE, memberId);
+    }
+
+    @Override
     public void changeRole(Long memberId, ActorContext.Role role, Integer placeId) {
         if (placeId != null) {
             placeQuery.findById(placeId).orElseThrow(PlaceNotFoundException::new);

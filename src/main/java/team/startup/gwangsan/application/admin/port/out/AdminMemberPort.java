@@ -29,8 +29,11 @@ public interface AdminMemberPort {
 
     void adjustGwangsan(Long memberId, Integer gwangsan);
 
-    /** 가입 보상(재가입 복원액 포함). 원장 기준 ID 는 회원 ID 라 회원당 한 번만 반영된다. */
+    /** 신규 가입 보상. 원장 기준 ID 는 회원 ID 라 회원당 한 번만 반영된다. */
     void creditSignUpReward(Long memberId, int gwangsan);
+
+    /** 재가입 탈퇴 잔액 복원. 원장 사유 REJOIN_RESTORE, 기준 ID 는 회원 ID 다. */
+    void creditRejoinRestore(Long memberId, int gwangsan);
 
     /** placeId 가 있으면 지점(없으면 PlaceNotFound)을 먼저 바꾸고 역할을 바꾼다. */
     void changeRole(Long memberId, ActorContext.Role role, Integer placeId);

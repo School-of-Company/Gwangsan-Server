@@ -16,6 +16,8 @@ import team.startup.gwangsan.domain.admin.model.AdminAlert;
 import team.startup.gwangsan.domain.admin.policy.AdminPlaceScope;
 import team.startup.gwangsan.domain.admin.policy.SignUpReward;
 
+import java.util.Optional;
+
 @Service
 @RequiredArgsConstructor
 public class VerifySignUpService implements VerifySignUpUseCase {
@@ -37,8 +39,12 @@ public class VerifySignUpService implements VerifySignUpUseCase {
                 target.recommenderId(), target.memberId(), SignUpReward.RECOMMENDER_GWANGSAN_REWARD);
         scope.validate(target.placeId());
         adminMemberPort.activate(target.memberId());
-        adminMemberPort.creditSignUpReward(target.memberId(),
-                SignUpReward.gwangsanFor(adminMemberPort.takeWithdrawnGwangsan(target.phoneNumber())));
+        Optional<Integer> withdrawnGwangsan = adminMemberPort.takeWithdrawnGwangsan(target.phoneNumber());
+        if (withdrawnGwangsan.isPresent()) {
+            adminMemberPort.creditRejoinRestore(target.memberId(), withdrawnGwangsan.get());
+        } else {
+            adminMemberPort.creditSignUpReward(target.memberId(), SignUpReward.SIGNUP_GWANGSAN_REWARD);
+        }
         adminAlertPort.delete(alert.id());
         adminNotificationPort.notifyMember(target.memberId(), recommenderDetailId, MemberAlertKind.RECOMMENDER);
     }

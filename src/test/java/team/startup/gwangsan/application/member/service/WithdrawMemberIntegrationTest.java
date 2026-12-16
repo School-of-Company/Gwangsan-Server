@@ -29,6 +29,7 @@ import org.testcontainers.containers.MariaDBContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import team.startup.gwangsan.adapter.integration.member.MemberReferenceCleanupAdapter;
+import team.startup.gwangsan.adapter.persistence.member.GwangsanBalancePersistenceAdapter;
 import team.startup.gwangsan.adapter.persistence.member.MemberWithdrawalPersistenceAdapter;
 import team.startup.gwangsan.adapter.persistence.admin.AdminAlertJpaEntity;
 import team.startup.gwangsan.adapter.persistence.admin.AdminAlertPersistenceAdapter;
@@ -93,6 +94,7 @@ import static org.mockito.Mockito.doThrow;
 @Testcontainers
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @Import({QueryDslConfig.class, WithdrawMemberService.class, MemberWithdrawalPersistenceAdapter.class,
+        GwangsanBalancePersistenceAdapter.class,
         FeedbackService.class, FeedbackPersistenceAdapter.class,
         MemberReferenceCleanupAdapter.class, AdminAlertSupportService.class, AdminAlertPersistenceAdapter.class,
         PostReferenceCleanupService.class, ProductPersistenceAdapter.class, ReservationPersistenceAdapter.class,
@@ -231,6 +233,7 @@ class WithdrawMemberIntegrationTest {
             assertThat(sql("SELECT COUNT(*) FROM tbl_member WHERE member_id = ?", ids.member())).isOne();
             assertThat(sql("SELECT COUNT(*) FROM tbl_member_detail WHERE member_id = ?", ids.member())).isOne();
             assertThat(sql("SELECT COUNT(*) FROM tbl_withdrawal_record")).isZero();
+            assertThat(sql("SELECT COUNT(*) FROM tbl_gwangsan_ledger WHERE member_id = ? AND type = 'WITHDRAWAL'", ids.member())).isZero();
             assertThat(sql("SELECT member_id FROM tbl_product WHERE product_id = ?", ids.product())).isEqualTo(ids.member());
             assertThat(sql("SELECT reserver_id FROM tbl_product_reservation WHERE product_reservation_id = ?",
                     ids.reservation())).isEqualTo(ids.member());
@@ -256,6 +259,12 @@ class WithdrawMemberIntegrationTest {
             assertThat(record.getGwangsan()).isEqualTo(7300);
             assertThat(record.isBanned()).isEqualTo(banned);
         });
+        assertThat(jdbc.queryForObject(
+                "SELECT amount FROM tbl_gwangsan_ledger WHERE member_id = ? AND type = 'WITHDRAWAL' AND ref_id = ?",
+                Integer.class, ids.member(), ids.member())).isEqualTo(-7300);
+        assertThat(jdbc.queryForObject(
+                "SELECT balance_after FROM tbl_gwangsan_ledger WHERE member_id = ? AND type = 'WITHDRAWAL' AND ref_id = ?",
+                Integer.class, ids.member(), ids.member())).isZero();
     }
 
     private Ids givenMember(boolean everyReference, boolean withKeyword, boolean withReservation) {

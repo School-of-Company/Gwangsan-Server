@@ -96,13 +96,15 @@ class AdminLegacyBridgesTest {
         }
 
         @Test
-        @DisplayName("it_광산 조정·가입 보상은 member 공개 잔액 command 로 위임한다")
+        @DisplayName("it_광산 조정·가입 보상·재가입 복원은 member 공개 잔액 command 로 위임한다")
         void it_delegates_gwangsan_changes() {
             bridge.adjustGwangsan(5L, -300);
             bridge.creditSignUpReward(5L, 10000);
+            bridge.creditRejoinRestore(6L, 3200);
 
             verify(changeGwangsanUseCase).adjust(5L, -300);
             verify(changeGwangsanUseCase).credit(5L, 10000, GwangsanLedgerType.SIGNUP_REWARD, 5L);
+            verify(changeGwangsanUseCase).credit(6L, 3200, GwangsanLedgerType.REJOIN_RESTORE, 6L);
         }
 
         @Test
