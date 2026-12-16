@@ -204,3 +204,44 @@ tests:
               summary: "[광산][주의] aws-app-host / 여유 공간 부족"
               description: "사용 가능 공간 15%. 보관 기간·로그·이미지 정리를 검토하세요."
               dashboard: /d/gwangsan-hosts
+
+  # 원장 대사 위반: 위반 건수 > 0 이면 즉시 발생, 0 으로 돌아오면 해제.
+  - interval: 1m
+    input_series:
+      - series: 'gwangsan_ledger_violations{environment="production",rule="balance_matches_ledger"}'
+        values: '0 0 2 2 0 0'
+      - series: 'gwangsan_ledger_violations{environment="production",rule="transfer_zero_sum"}'
+        values: '0x6'
+    alert_rule_test:
+      - eval_time: 1m
+        alertname: 원장대사위반
+        exp_alerts: []
+      - eval_time: 3m
+        alertname: 원장대사위반
+        exp_alerts:
+          - exp_labels: {environment: production, rule: balance_matches_ledger, severity: 장애, source: aws, runbook: ledger-reconcile-violation}
+            exp_annotations:
+              summary: "[광산][장애] 광산 원장 대사 위반 (balance_matches_ledger)"
+              description: "원장 대사 규칙 balance_matches_ledger에서 2건의 위반이 감지되었습니다. API 로그([LEDGER-MISMATCH]/[LEDGER-VIOLATION])를 확인하세요."
+              dashboard: /d/gwangsan-data
+      - eval_time: 5m
+        alertname: 원장대사위반
+        exp_alerts: []
+
+  # 원장 대사 미실행: 마지막 성공 시각이 25시간(90000초)을 넘겨 5분 유지되면 발생.
+  - interval: 1m
+    input_series:
+      - series: 'gwangsan_ledger_reconcile_timestamp_seconds{environment="production"}'
+        values: '0x1600'
+    alert_rule_test:
+      - eval_time: 24h
+        alertname: 원장대사미실행
+        exp_alerts: []
+      - eval_time: 25h10m
+        alertname: 원장대사미실행
+        exp_alerts:
+          - exp_labels: {environment: production, severity: 주의, source: aws, runbook: ledger-reconcile-stale}
+            exp_annotations:
+              summary: "[광산][주의] 광산 원장 대사 25시간 미실행"
+              description: "마지막 원장 대사 성공이 1d 1h 10m 0s 전입니다. 스케줄러 동작과 API 오류 로그를 확인하세요."
+              dashboard: /d/gwangsan-data
