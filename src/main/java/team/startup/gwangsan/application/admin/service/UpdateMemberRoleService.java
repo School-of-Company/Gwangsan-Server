@@ -7,6 +7,7 @@ import team.startup.gwangsan.application.admin.data.UpdateMemberRoleCommand;
 import team.startup.gwangsan.application.admin.port.in.UpdateMemberRoleUseCase;
 import team.startup.gwangsan.application.admin.port.out.AdminMemberPort;
 import team.startup.gwangsan.domain.admin.exception.HeadAdminRoleAssignmentForbiddenException;
+import team.startup.gwangsan.domain.admin.exception.HeadAdminRoleChangeForbiddenException;
 import team.startup.gwangsan.domain.admin.exception.PlaceAdminLimitExceededException;
 import team.startup.gwangsan.domain.admin.exception.PlaceIdRequiredForPlaceAdminException;
 import team.startup.gwangsan.domain.admin.exception.RoleChangeForbiddenException;
@@ -37,6 +38,10 @@ public class UpdateMemberRoleService implements UpdateMemberRoleUseCase {
 
         AdminPlaceScope scope = adminScopeResolver.resolve(command.actor());
         adminMemberPort.requireMember(command.memberId());
+        // 사무국 역할은 API 로 다시 부여할 수 없으므로, 사무국(본인 포함)의 역할을 바꾸면 복구할 수 없다.
+        if (adminMemberPort.isHeadAdmin(command.memberId())) {
+            throw new HeadAdminRoleChangeForbiddenException();
+        }
         scope.validate(adminMemberPort.loadPlace(command.memberId()).placeId());
         if (command.placeId() != null) {
             scope.validate(command.placeId());

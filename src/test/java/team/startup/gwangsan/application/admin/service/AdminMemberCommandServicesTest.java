@@ -10,6 +10,7 @@ import team.startup.gwangsan.application.admin.port.out.AdminMemberPort;
 import team.startup.gwangsan.application.admin.port.out.AdminPlacePort;
 import team.startup.gwangsan.domain.admin.exception.AdminPlaceMismatchException;
 import team.startup.gwangsan.domain.admin.exception.HeadAdminRoleAssignmentForbiddenException;
+import team.startup.gwangsan.domain.admin.exception.HeadAdminRoleChangeForbiddenException;
 import team.startup.gwangsan.domain.admin.exception.PlaceAdminLimitExceededException;
 import team.startup.gwangsan.domain.admin.exception.PlaceIdRequiredForPlaceAdminException;
 import team.startup.gwangsan.domain.admin.exception.RoleChangeForbiddenException;
@@ -117,6 +118,29 @@ class AdminMemberCommandServicesTest {
             assertThatThrownBy(() -> service.execute(new UpdateMemberRoleCommand(HEAD_ADMIN, 5L, ActorContext.Role.ROLE_HEAD_ADMIN, OWN_PLACE)))
                     .isInstanceOf(HeadAdminRoleAssignmentForbiddenException.class);
             verifyNoInteractions(members);
+        }
+
+        @Test
+        @DisplayName("it_대상 회원이 이미 사무국이면 강등하지 않고 403 예외를 던진다")
+        void it_rejects_changing_head_admin_role() {
+            givenAdmins(members, places);
+            givenMemberPlace(members, 5L, OWN_PLACE);
+            when(members.isHeadAdmin(5L)).thenReturn(true);
+
+            assertThatThrownBy(() -> service.execute(new UpdateMemberRoleCommand(HEAD_ADMIN, 5L, ActorContext.Role.ROLE_USER, null)))
+                    .isInstanceOf(HeadAdminRoleChangeForbiddenException.class);
+            verify(members, never()).changeRole(anyLong(), any(), any());
+        }
+
+        @Test
+        @DisplayName("it_사무국이 자기 자신을 강등하려 하면 403 예외를 던진다")
+        void it_rejects_self_demotion() {
+            givenAdmins(members, places);
+            when(members.isHeadAdmin(HEAD_ADMIN.memberId())).thenReturn(true);
+
+            assertThatThrownBy(() -> service.execute(new UpdateMemberRoleCommand(HEAD_ADMIN, HEAD_ADMIN.memberId(), ActorContext.Role.ROLE_PLACE_ADMIN, OWN_PLACE)))
+                    .isInstanceOf(HeadAdminRoleChangeForbiddenException.class);
+            verify(members, never()).changeRole(anyLong(), any(), any());
         }
 
         @Test

@@ -64,6 +64,13 @@ public class AdminMemberBridge implements AdminMemberPort {
     }
 
     @Override
+    public boolean isHeadAdmin(Long memberId) {
+        return memberAccountQuery.findById(memberId)
+                .filter(account -> account.role() == MemberRole.ROLE_HEAD_ADMIN)
+                .isPresent();
+    }
+
+    @Override
     public boolean isPendingMember(Long memberId) {
         return memberAccountQuery.findById(memberId)
                 .filter(account -> account.status() == MemberStatus.PENDING)

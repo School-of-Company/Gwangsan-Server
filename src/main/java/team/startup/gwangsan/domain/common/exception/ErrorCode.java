@@ -77,6 +77,8 @@ public enum ErrorCode {
     HEAD_ADMIN_ROLE_ASSIGNMENT_FORBIDDEN(403, "본부 관리자 역할은 부여할 수 없습니다."),
     PLACE_ID_REQUIRED_FOR_PLACE_ADMIN(400, "지점 관리자 지정 시 지점 ID는 필수입니다."),
     PLACE_ADMIN_LIMIT_EXCEEDED(409, "지점 관리자는 지점당 최대 2명까지 지정할 수 있습니다."),
+    HEAD_ADMIN_ROLE_CHANGE_FORBIDDEN(403, "본부 관리자의 역할은 변경할 수 없습니다."),
+    ADMIN_PLACE_SELF_CHANGE_FORBIDDEN(403, "관리자는 자신의 지점을 직접 변경할 수 없습니다."),
 
     // server
     INTERNAL_SERVER_ERROR(500, "예기치 못한 서버 에러가 발생했습니다."),
