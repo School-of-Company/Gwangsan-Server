@@ -11,11 +11,11 @@ public interface ChatPushOutboxPort {
 
     List<ChatPushOutbox> claimBatch(int batchSize, LocalDateTime now, LocalDateTime leaseUntil);
 
-    void markSent(Long outboxId, LocalDateTime sentAt);
+    boolean markSent(Long outboxId, LocalDateTime expectedLeaseUntil, LocalDateTime sentAt);
 
-    void markRetry(Long outboxId, int attemptCount, LocalDateTime nextRetryAt, String lastError, LocalDateTime now);
+    boolean markRetry(Long outboxId, LocalDateTime expectedLeaseUntil, int attemptCount, LocalDateTime nextRetryAt, String lastError, LocalDateTime now);
 
-    void markFailed(Long outboxId, int attemptCount, String lastError, LocalDateTime now);
+    boolean markFailed(Long outboxId, LocalDateTime expectedLeaseUntil, int attemptCount, String lastError, LocalDateTime now);
 
     int deleteSentBefore(LocalDateTime cutoff);
 

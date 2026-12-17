@@ -9,6 +9,7 @@ public final class ChatPushOutboxRetryPolicy {
 
     public static final int MAX_ATTEMPTS = 5;
     public static final Duration LEASE_DURATION = Duration.ofSeconds(60);
+    public static final Duration LEASE_SAFETY_MARGIN = Duration.ofSeconds(5);
     public static final int SENT_RETENTION_DAYS = 7;
     public static final int FAILED_RETENTION_DAYS = 30;
 

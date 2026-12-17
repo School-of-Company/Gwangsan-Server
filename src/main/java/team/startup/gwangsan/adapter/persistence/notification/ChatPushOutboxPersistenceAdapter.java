@@ -96,9 +96,9 @@ public class ChatPushOutboxPersistenceAdapter implements ChatPushOutboxPort {
 
     @Override
     @Transactional(propagation = Propagation.REQUIRES_NEW)
-    public void markSent(Long outboxId, LocalDateTime sentAt) {
+    public boolean markSent(Long outboxId, LocalDateTime expectedLeaseUntil, LocalDateTime sentAt) {
         Timestamp ts = Timestamp.valueOf(sentAt);
-        entityManager.createNativeQuery("""
+        return entityManager.createNativeQuery("""
                         UPDATE tbl_chat_push_outbox
                         SET status = 'SENT',
                             sent_at = :sentAt,
@@ -107,16 +107,19 @@ public class ChatPushOutboxPersistenceAdapter implements ChatPushOutboxPort {
                             last_error = NULL,
                             updated_at = :sentAt
                         WHERE outbox_id = :outboxId
+                          AND status = 'PROCESSING'
+                          AND lease_until = :expectedLeaseUntil
                         """)
                 .setParameter("sentAt", ts)
                 .setParameter("outboxId", outboxId)
-                .executeUpdate();
+                .setParameter("expectedLeaseUntil", Timestamp.valueOf(expectedLeaseUntil))
+                .executeUpdate() > 0;
     }
 
     @Override
     @Transactional(propagation = Propagation.REQUIRES_NEW)
-    public void markRetry(Long outboxId, int attemptCount, LocalDateTime nextRetryAt, String lastError, LocalDateTime now) {
-        entityManager.createNativeQuery("""
+    public boolean markRetry(Long outboxId, LocalDateTime expectedLeaseUntil, int attemptCount, LocalDateTime nextRetryAt, String lastError, LocalDateTime now) {
+        return entityManager.createNativeQuery("""
                         UPDATE tbl_chat_push_outbox
                         SET status = 'PENDING',
                             attempt_count = :attemptCount,
@@ -125,19 +128,22 @@ public class ChatPushOutboxPersistenceAdapter implements ChatPushOutboxPort {
                             last_error = :lastError,
                             updated_at = :now
                         WHERE outbox_id = :outboxId
+                          AND status = 'PROCESSING'
+                          AND lease_until = :expectedLeaseUntil
                         """)
                 .setParameter("attemptCount", attemptCount)
                 .setParameter("nextRetryAt", Timestamp.valueOf(nextRetryAt))
                 .setParameter("lastError", lastError)
                 .setParameter("now", Timestamp.valueOf(now))
                 .setParameter("outboxId", outboxId)
-                .executeUpdate();
+                .setParameter("expectedLeaseUntil", Timestamp.valueOf(expectedLeaseUntil))
+                .executeUpdate() > 0;
     }
 
     @Override
     @Transactional(propagation = Propagation.REQUIRES_NEW)
-    public void markFailed(Long outboxId, int attemptCount, String lastError, LocalDateTime now) {
-        entityManager.createNativeQuery("""
+    public boolean markFailed(Long outboxId, LocalDateTime expectedLeaseUntil, int attemptCount, String lastError, LocalDateTime now) {
+        return entityManager.createNativeQuery("""
                         UPDATE tbl_chat_push_outbox
                         SET status = 'FAILED',
                             attempt_count = :attemptCount,
@@ -146,12 +152,15 @@ public class ChatPushOutboxPersistenceAdapter implements ChatPushOutboxPort {
                             last_error = :lastError,
                             updated_at = :now
                         WHERE outbox_id = :outboxId
+                          AND status = 'PROCESSING'
+                          AND lease_until = :expectedLeaseUntil
                         """)
                 .setParameter("attemptCount", attemptCount)
                 .setParameter("lastError", lastError)
                 .setParameter("now", Timestamp.valueOf(now))
                 .setParameter("outboxId", outboxId)
-                .executeUpdate();
+                .setParameter("expectedLeaseUntil", Timestamp.valueOf(expectedLeaseUntil))
+                .executeUpdate() > 0;
     }
 
     @Override

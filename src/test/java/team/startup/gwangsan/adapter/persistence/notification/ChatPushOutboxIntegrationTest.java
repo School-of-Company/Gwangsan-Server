@@ -58,6 +58,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
@@ -274,6 +275,75 @@ class ChatPushOutboxIntegrationTest {
         // 만료 후 다른 릴레이가 재선점해 전송하고 SENT 로 표시한다.
         assertThat(relayService.relayBatch(10, t0.plusSeconds(61))).isEqualTo(1);
         assertThat(statusOf(50004L)).isEqualTo("SENT");
+    }
+
+    @Test
+    @DisplayName("느린 전송으로 리스가 만료에 도달하면 남은 항목은 보내지 않고 다음 주기의 다른 릴레이가 1번만 전송한다")
+    void it_stops_batch_on_slow_send_lease_expiry_and_avoids_duplicate_send() {
+        List<String> sentCollapseKeys = new CopyOnWriteArrayList<>();
+        LocalDateTime t0 = LocalDateTime.of(2026, 12, 17, 14, 0, 0);
+        AtomicReference<LocalDateTime> clockA = new AtomicReference<>(t0);
+
+        given(pushSenderPort.send(any(), anyList())).willAnswer(invocation -> {
+            PushMessage msg = invocation.getArgument(0);
+            sentCollapseKeys.add(msg.collapseKey());
+            if ("50011".equals(msg.collapseKey())) {
+                // 첫 항목 전송이 56초 걸려 리스 안전 여유(55초)를 넘긴 상황을 흉내낸다.
+                clockA.set(t0.plusSeconds(56));
+            }
+            return PushOutcome.SENT;
+        });
+
+        outboxAdapter.enqueue(50011L, fixture.sellerId(), fixture.roomId(), t0);
+        outboxAdapter.enqueue(50012L, fixture.sellerId(), fixture.roomId(), t0);
+
+        RelayChatPushOutboxService relayA = new RelayChatPushOutboxService(outboxAdapter, sendPushService);
+        RelayChatPushOutboxService relayB = new RelayChatPushOutboxService(outboxAdapter, sendPushService);
+
+        // 릴레이 A 는 2건을 선점하지만 첫 항목 후 리스 만료 임박을 감지하고 두 번째 항목은 보내지 않는다.
+        assertThat(relayA.relayBatch(10, clockA::get)).isEqualTo(1);
+        assertThat(statusOf(50011L)).isEqualTo("SENT");
+        assertThat(statusOf(50012L)).isEqualTo("PROCESSING");
+        assertThat(sentCollapseKeys).containsExactly("50011");
+
+        // 리스 만료 후 릴레이 B 가 남은 두 번째 항목만 재선점해 전송한다(각 항목 정확히 1회).
+        assertThat(relayB.relayBatch(10, t0.plusSeconds(61))).isEqualTo(1);
+        assertThat(statusOf(50012L)).isEqualTo("SENT");
+        assertThat(sentCollapseKeys).containsExactly("50011", "50012");
+    }
+
+    @Test
+    @DisplayName("리스를 잃은 릴레이의 markSent/markRetry/markFailed 는 조건부 UPDATE 로 거절되어 다른 릴레이 상태를 덮어쓰지 않는다")
+    void it_rejects_stale_lease_updates_on_mark_sent_retry_and_failed() {
+        LocalDateTime t0 = LocalDateTime.of(2026, 12, 17, 15, 0, 0);
+        outboxAdapter.enqueue(50013L, fixture.sellerId(), fixture.roomId(), t0);
+
+        // 릴레이 A 가 leaseA 로 선점
+        LocalDateTime leaseA = t0.plusSeconds(60);
+        var claimedByA = outboxAdapter.claimBatch(10, t0, leaseA);
+        assertThat(claimedByA).hasSize(1);
+        Long outboxId = claimedByA.getFirst().id();
+
+        // 리스 만료 후 릴레이 B 가 leaseB 로 재선점
+        LocalDateTime t1 = t0.plusSeconds(61);
+        LocalDateTime leaseB = t1.plusSeconds(60);
+        var claimedByB = outboxAdapter.claimBatch(10, t1, leaseB);
+        assertThat(claimedByB).hasSize(1);
+
+        // 릴레이 A 가 뒤늦게 결과 기록을 시도해도 lease_until 불일치로 모두 거절된다.
+        assertThat(outboxAdapter.markRetry(outboxId, leaseA, 1, t1.plusSeconds(10), "stale-retry", t1)).isFalse();
+        assertThat(outboxAdapter.markFailed(outboxId, leaseA, 5, "stale-failed", t1)).isFalse();
+        assertThat(outboxAdapter.markSent(outboxId, leaseA, t1)).isFalse();
+        assertThat(statusOf(50013L)).isEqualTo("PROCESSING");
+        assertThat(attemptCountOf(50013L)).isZero();
+
+        // 리스를 쥔 릴레이 B 의 markSent 만 성공한다.
+        assertThat(outboxAdapter.markSent(outboxId, leaseB, t1.plusSeconds(1))).isTrue();
+        assertThat(statusOf(50013L)).isEqualTo("SENT");
+
+        // SENT 이후에도 이전 리스로 덮어쓰지 못한다.
+        assertThat(outboxAdapter.markRetry(outboxId, leaseB, 1, t1.plusSeconds(20), "late-retry", t1.plusSeconds(2))).isFalse();
+        assertThat(statusOf(50013L)).isEqualTo("SENT");
     }
 
     @Test
