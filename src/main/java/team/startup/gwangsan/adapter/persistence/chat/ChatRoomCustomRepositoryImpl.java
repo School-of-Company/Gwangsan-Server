@@ -147,6 +147,7 @@ public class ChatRoomCustomRepositoryImpl implements ChatRoomCustomRepository {
         return result;
     }
 
+    /** 소켓 입장 검증용이라 상대 정보가 필요 없어 {@code findRoomsByMemberId}와 달리 buyer/seller 조인을 생략한다(상대 FK가 null인 방도 포함). */
     @Override
     public List<Long> findRoomIdsByMemberId(Long memberId) {
         return queryFactory
