@@ -4,6 +4,7 @@ import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import io.opentelemetry.api.OpenTelemetry;
 import com.google.gson.Gson;
 import jakarta.persistence.EntityManager;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -177,6 +178,13 @@ class ChatMessageIdempotencyIntegrationTest {
         adapter.init();
         processor = new ChatStreamMessageProcessor(service, adapter, props, new Gson(), new ChatStreamTelemetry(OpenTelemetry.noop(), new SimpleMeterRegistry()));
         worker = new ChatStreamConsumerWorker(adapter, processor, props);
+    }
+
+    @AfterEach
+    void tearDown() {
+        if (adapter != null) {
+            adapter.closeBlockingConnection();
+        }
     }
 
     @Test
@@ -719,6 +727,86 @@ class ChatMessageIdempotencyIntegrationTest {
         assertThat(events.count.get()).isZero();
         assertThat(redisTemplate.opsForStream().size(props.getDlqKey())).isEqualTo(2);
         assertThat(pendingCount()).isZero();
+    }
+
+    @Test
+    void same_message_id_from_legacy_room_and_partition_streams_saves_and_pushes_once() {
+        String partitionStream = props.partitionKeyForRoom(fixture.roomId());
+        worker.consumePartitionMessages(); // MKSTREAM 그룹 생성
+
+        // 1) 새 파티션 경로 먼저, 옛 방별 경로 나중
+        Map<String, String> firstBody = payload(4001L, "IMAGE");
+        redisTemplate.opsForStream().add(StreamRecords.newRecord().in(partitionStream).ofMap(firstBody));
+        publish(firstBody);
+
+        worker.consumePartitionMessages();
+        worker.consumeMessages();
+
+        assertThat(messageCount(4001L)).isEqualTo(1);
+        assertThat(linkCount(4001L)).isEqualTo(1);
+        assertThat(events.count.get()).isEqualTo(1);
+        assertThat(pendingCount()).isZero();
+        assertThat(redisTemplate.opsForStream().pending(partitionStream, props.getGroup()).getTotalPendingMessages()).isZero();
+        assertThat(redisTemplate.opsForStream().size(props.getRetryKey())).isZero();
+        assertThat(redisTemplate.hasKey(props.getDlqKey())).isFalse();
+
+        // 2) 옛 방별 경로 먼저, 새 파티션 경로 나중
+        Map<String, String> secondBody = payload(4002L, "TEXT");
+        publish(secondBody);
+        redisTemplate.opsForStream().add(StreamRecords.newRecord().in(partitionStream).ofMap(secondBody));
+
+        worker.consumeMessages();
+        worker.consumePartitionMessages();
+
+        assertThat(messageCount(4002L)).isEqualTo(1);
+        assertThat(events.count.get()).isEqualTo(2); // 4001L(1회) + 4002L(1회)
+        assertThat(pendingCount()).isZero();
+        assertThat(redisTemplate.opsForStream().pending(partitionStream, props.getGroup()).getTotalPendingMessages()).isZero();
+        assertThat(redisTemplate.opsForStream().size(props.getRetryKey())).isZero();
+        assertThat(redisTemplate.hasKey(props.getDlqKey())).isFalse();
+    }
+
+    @Test
+    void concurrent_same_message_id_from_legacy_room_and_partition_streams_saves_and_pushes_once() throws Exception {
+        String partitionStream = props.partitionKeyForRoom(fixture.roomId());
+        worker.consumePartitionMessages(); // MKSTREAM 그룹 생성
+
+        Map<String, String> body = payload(4003L, "IMAGE");
+        publish(body);
+        redisTemplate.opsForStream().add(StreamRecords.newRecord().in(partitionStream).ofMap(body));
+
+        adapter.ensureGroupExists(stream);
+        List<MapRecord<String, String, String>> legacyRecords = adapter.readMessages(stream);
+        List<MapRecord<String, String, String>> partitionRecords = adapter.readPartitionMessages();
+        assertThat(legacyRecords).hasSize(1);
+        assertThat(partitionRecords).hasSize(1);
+
+        CountDownLatch ready = new CountDownLatch(2);
+        CountDownLatch start = new CountDownLatch(1);
+        try (var executor = Executors.newFixedThreadPool(2)) {
+            Future<?> legacyFuture = executor.submit(() -> {
+                ready.countDown();
+                await(start);
+                processor.process(stream, legacyRecords.getFirst(), 0);
+            });
+            Future<?> partitionFuture = executor.submit(() -> {
+                ready.countDown();
+                await(start);
+                processor.process(partitionStream, partitionRecords.getFirst(), 0);
+            });
+            await(ready);
+            start.countDown();
+            legacyFuture.get(20, TimeUnit.SECONDS);
+            partitionFuture.get(20, TimeUnit.SECONDS);
+        }
+
+        assertThat(messageCount(4003L)).isEqualTo(1);
+        assertThat(linkCount(4003L)).isEqualTo(1);
+        assertThat(events.count.get()).isEqualTo(1);
+        assertThat(pendingCount()).isZero();
+        assertThat(redisTemplate.opsForStream().pending(partitionStream, props.getGroup()).getTotalPendingMessages()).isZero();
+        assertThat(redisTemplate.opsForStream().size(props.getRetryKey())).isZero();
+        assertThat(redisTemplate.hasKey(props.getDlqKey())).isFalse();
     }
 
     private void processConcurrently() throws Exception {
