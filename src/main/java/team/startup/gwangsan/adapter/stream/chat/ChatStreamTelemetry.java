@@ -80,7 +80,7 @@ public class ChatStreamTelemetry {
                 .setSpanKind(SpanKind.CONSUMER)
                 .setAttribute("messaging.system", "redis")
                 .setAttribute("messaging.operation.type", "process")
-                .setAttribute("messaging.destination.name", retryStream ? streamKey : "chat:room:{roomId}:messages")
+                .setAttribute("messaging.destination.name", destinationName(streamKey, retryStream))
                 .setAttribute("messaging.message.id", record.getId().getValue())
                 .setAttribute("gwangsan.chat.attempt", attempt)
                 .setAttribute("gwangsan.chat.source", retryStream ? "retry" : "primary")
@@ -120,6 +120,16 @@ public class ChatStreamTelemetry {
 
     public void dlq(boolean success) {
         counter("gwangsan.chat.dlq", outcome(success)).increment();
+    }
+
+    private static String destinationName(String streamKey, boolean retryStream) {
+        if (retryStream) {
+            return streamKey;
+        }
+        if (streamKey != null && streamKey.startsWith(ChatStreamProperties.PARTITION_KEY_PREFIX)) {
+            return "chat:messages:{partition}";
+        }
+        return "chat:room:{roomId}:messages";
     }
 
     private static String outcome(boolean success) {

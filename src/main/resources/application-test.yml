@@ -40,6 +40,7 @@ cors:
 chat:
   stream:
     group: chat-message-persistors
+    partitionCount: 16
     batchSize: 10
     blockMs: 500
     claimIdleMs: 30000

@@ -108,6 +108,19 @@ class ChatStreamProcessorTelemetryTest {
         }
 
         @Test
+        @DisplayName("it_고정 파티션 스트림 키는 destination.name 을 chat:messages:{partition} 으로 기록한다")
+        void it_records_partition_destination_name() {
+            String partitionKey = "chat:messages:5";
+            MapRecord<String, String, String> partitionRecord = MapRecord.create(partitionKey, validBody())
+                    .withId(RecordId.of("1700000000000-0"));
+
+            processor.process(partitionKey, partitionRecord, 0);
+
+            assertThat(onlySpan().getAttributes().asMap().toString())
+                    .contains("messaging.destination.name=chat:messages:{partition}");
+        }
+
+        @Test
         @DisplayName("it_traceparent 가 없는 레거시 record 는 새 root span 으로 저장·ACK 한다")
         void it_handles_legacy_record_as_root() {
             processor.process(STREAM_KEY, record(Map.of()), 0);
