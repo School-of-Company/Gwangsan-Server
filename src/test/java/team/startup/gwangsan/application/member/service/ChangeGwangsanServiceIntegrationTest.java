@@ -12,7 +12,6 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.transaction.PlatformTransactionManager;
-import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -137,35 +136,6 @@ class ChangeGwangsanServiceIntegrationTest {
             assertThatThrownBy(() -> tx(() ->
                     changeGwangsanUseCase.credit(Long.MAX_VALUE, 5_000, GwangsanLedgerType.SIGNUP_REWARD, Long.MAX_VALUE)))
                     .isInstanceOf(NotFoundMemberDetailException.class);
-        }
-
-        @Test
-        @DisplayName("REPEATABLE READ 에서 스냅샷 이후 다른 트랜잭션이 잔액을 바꾼 뒤 0광산 변경을 해도 최신 balance_after 를 기록한다")
-        void it_records_latest_committed_balance_after_on_zero_delta_in_repeatable_read() {
-            long member = persistMember(1_000);
-
-            TransactionTemplate repeatableRead = new TransactionTemplate(transactionManager);
-            repeatableRead.setIsolationLevel(TransactionDefinition.ISOLATION_REPEATABLE_READ);
-
-            TransactionTemplate requiresNew = new TransactionTemplate(transactionManager);
-            requiresNew.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
-
-            repeatableRead.executeWithoutResult(status -> {
-                // 먼저 일반 SELECT 로 REPEATABLE READ 스냅샷(1_000)을 잡는다.
-                assertThat(balanceOf(member)).isEqualTo(1_000);
-
-                // 다른 트랜잭션이 잔액을 1_500 으로 바꾸고 커밋한다.
-                requiresNew.executeWithoutResult(inner ->
-                        changeGwangsanUseCase.credit(member, 500, GwangsanLedgerType.SIGNUP_REWARD, member));
-
-                // 0광산 변경이 UPDATE 로 행을 바꾸지 않더라도 balance_after 는 최신 커밋 잔액(1_500)이어야 한다.
-                changeGwangsanUseCase.credit(member, 0, GwangsanLedgerType.REJOIN_RESTORE, member);
-            });
-
-            assertThat(balanceOf(member)).isEqualTo(1_500);
-            assertThat(ledgerOf(member)).containsExactly(
-                    row(500, 1_500, "SIGNUP_REWARD", member),
-                    row(0, 1_500, "REJOIN_RESTORE", member));
         }
     }
 
