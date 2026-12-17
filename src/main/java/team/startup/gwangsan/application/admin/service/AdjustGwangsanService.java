@@ -6,6 +6,7 @@ import org.springframework.transaction.annotation.Transactional;
 import team.startup.gwangsan.application.admin.data.AdjustGwangsanCommand;
 import team.startup.gwangsan.application.admin.port.in.AdjustGwangsanUseCase;
 import team.startup.gwangsan.application.admin.port.out.AdminMemberPort;
+import team.startup.gwangsan.domain.admin.exception.InvalidGwangsanAdjustmentException;
 import team.startup.gwangsan.domain.admin.policy.AdminPlaceScope;
 
 @Service
@@ -18,6 +19,9 @@ public class AdjustGwangsanService implements AdjustGwangsanUseCase {
     @Override
     @Transactional
     public void execute(AdjustGwangsanCommand command) {
+        if (command.gwangsan() == null || command.gwangsan() == 0) {
+            throw new InvalidGwangsanAdjustmentException();
+        }
         AdminPlaceScope scope = adminScopeResolver.resolve(command.actor());
         Integer targetPlaceId = adminMemberPort.loadAdjustTargetPlaceId(command.memberId());
         scope.validate(targetPlaceId);

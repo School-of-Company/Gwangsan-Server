@@ -74,6 +74,7 @@ public enum ErrorCode {
     NOT_FOUND_ALERT_TYPE(404, "존재하지 않는 Alert Type 입니다."),
     NOT_FOUND_ADMIN_ALERT(404, "존재하지 않는 어드민 알림입니다."),
     INVALID_MEMBER_LOCATION_UPDATE(400, "수정할 동 또는 지점을 하나 이상 입력해야 합니다."),
+    INVALID_GWANGSAN_ADJUSTMENT(400, "조정할 광산은 0일 수 없습니다."),
 
     // server
     INTERNAL_SERVER_ERROR(500, "예기치 못한 서버 에러가 발생했습니다."),
