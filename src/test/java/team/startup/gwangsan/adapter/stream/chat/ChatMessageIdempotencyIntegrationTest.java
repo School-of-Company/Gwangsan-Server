@@ -743,7 +743,7 @@ class ChatMessageIdempotencyIntegrationTest {
 
         assertThat(messageCount(4001L)).isEqualTo(1);
         assertThat(linkCount(4001L)).isEqualTo(1);
-        assertThat(events.count.get()).isEqualTo(1);
+        assertThat(outboxCount()).isEqualTo(1);
         assertThat(pendingCount()).isZero();
         assertThat(redisTemplate.opsForStream().pending(partitionStream, props.getGroup()).getTotalPendingMessages()).isZero();
         assertThat(redisTemplate.opsForStream().size(props.getRetryKey())).isZero();
@@ -758,7 +758,7 @@ class ChatMessageIdempotencyIntegrationTest {
         worker.consumePartitionMessages();
 
         assertThat(messageCount(4002L)).isEqualTo(1);
-        assertThat(events.count.get()).isEqualTo(2); // 4001L(1회) + 4002L(1회)
+        assertThat(outboxCount()).isEqualTo(2); // 4001L(1회) + 4002L(1회)
         assertThat(pendingCount()).isZero();
         assertThat(redisTemplate.opsForStream().pending(partitionStream, props.getGroup()).getTotalPendingMessages()).isZero();
         assertThat(redisTemplate.opsForStream().size(props.getRetryKey())).isZero();
@@ -801,7 +801,7 @@ class ChatMessageIdempotencyIntegrationTest {
 
         assertThat(messageCount(4003L)).isEqualTo(1);
         assertThat(linkCount(4003L)).isEqualTo(1);
-        assertThat(events.count.get()).isEqualTo(1);
+        assertThat(outboxCount()).isEqualTo(1);
         assertThat(pendingCount()).isZero();
         assertThat(redisTemplate.opsForStream().pending(partitionStream, props.getGroup()).getTotalPendingMessages()).isZero();
         assertThat(redisTemplate.opsForStream().size(props.getRetryKey())).isZero();
