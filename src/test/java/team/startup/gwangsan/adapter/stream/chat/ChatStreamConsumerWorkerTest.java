@@ -268,6 +268,7 @@ class ChatStreamConsumerWorkerTest {
             }
 
             assertThat(worker.isRunning()).isFalse();
+            verify(redisAdapter).closeBlockingConnection();
         }
     }
 }

@@ -52,6 +52,7 @@ class ChatStreamConsumerIntegrationTest {
 
     private StringRedisTemplate redisTemplate;
     private LettuceConnectionFactory connectionFactory;
+    private ChatStreamRedisAdapter adapter;
     private ChatStreamConsumerWorker worker;
     private ChatStreamProperties props;
 
@@ -81,7 +82,7 @@ class ChatStreamConsumerIntegrationTest {
         props.setDlqKey(DLQ_KEY);
 
         Gson gson = new Gson();
-        ChatStreamRedisAdapter adapter = new ChatStreamRedisAdapter(redisTemplate, props, gson);
+        adapter = new ChatStreamRedisAdapter(redisTemplate, props, gson);
         adapter.init();
 
         ChatStreamMessageProcessor processor = new ChatStreamMessageProcessor(saveChatMessageUseCase, adapter, props, gson, new ChatStreamTelemetry(OpenTelemetry.noop(), new SimpleMeterRegistry()));
@@ -91,6 +92,7 @@ class ChatStreamConsumerIntegrationTest {
     @AfterEach
     void tearDown() {
         worker.stop();
+        adapter.closeBlockingConnection();
         try (var connection = connectionFactory.getConnection()) {
             connection.serverCommands().flushDb();
         }
@@ -392,6 +394,39 @@ class ChatStreamConsumerIntegrationTest {
             worker.stop();
         }
         assertThat(worker.isRunning()).isFalse();
+    }
+
+    @Test
+    @DisplayName("BLOCK 소비 루프와 XAUTOCLAIM 반복 호출 시 TCP 연결을 매 주기 새로 열지 않는다")
+    void it_reuses_connection_during_block_consume_loop_and_auto_claim() throws Exception {
+        props.setBlockMs(100);
+        worker.consumePartitionMessages(); // 초기 그룹 생성 및 연결 워밍업
+
+        long beforeBlock = totalConnectionsReceived();
+        worker.start();
+        try {
+            Thread.sleep(1200); // blockMs=100ms 기준 ~10회 이상 XREADGROUP BLOCK 반복
+        } finally {
+            worker.stop();
+        }
+        long afterBlock = totalConnectionsReceived();
+        long blockDelta = afterBlock - beforeBlock;
+
+        long beforeAutoClaim = totalConnectionsReceived();
+        for (int i = 0; i < 3; i++) {
+            worker.reclaimPendingMessages(); // 16 파티션 * 3회 = 48회 XAUTOCLAIM
+        }
+        long afterAutoClaim = totalConnectionsReceived();
+        long autoClaimDelta = afterAutoClaim - beforeAutoClaim;
+
+        assertThat(blockDelta).as("BLOCK 소비 루프 중 신규 Redis 연결 증가량").isZero();
+        assertThat(autoClaimDelta).as("XAUTOCLAIM 반복 호출 중 신규 Redis 연결 증가량").isZero();
+    }
+
+    private long totalConnectionsReceived() {
+        var info = redisTemplate.getRequiredConnectionFactory().getConnection().serverCommands().info("stats");
+        assertThat(info).isNotNull();
+        return Long.parseLong(info.getProperty("total_connections_received"));
     }
 
     private static boolean matches(SaveChatMessageCommand command, String content, List<Long> imageIds) {

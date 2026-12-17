@@ -4,6 +4,7 @@ import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import io.opentelemetry.api.OpenTelemetry;
 import com.google.gson.Gson;
 import jakarta.persistence.EntityManager;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -177,6 +178,13 @@ class ChatMessageIdempotencyIntegrationTest {
         adapter.init();
         processor = new ChatStreamMessageProcessor(service, adapter, props, new Gson(), new ChatStreamTelemetry(OpenTelemetry.noop(), new SimpleMeterRegistry()));
         worker = new ChatStreamConsumerWorker(adapter, processor, props);
+    }
+
+    @AfterEach
+    void tearDown() {
+        if (adapter != null) {
+            adapter.closeBlockingConnection();
+        }
     }
 
     @Test

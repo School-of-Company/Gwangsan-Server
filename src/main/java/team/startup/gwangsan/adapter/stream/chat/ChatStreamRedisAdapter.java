@@ -6,9 +6,11 @@ import io.lettuce.core.XAutoClaimArgs;
 import io.lettuce.core.api.async.RedisStreamAsyncCommands;
 import io.lettuce.core.models.stream.ClaimedMessages;
 import jakarta.annotation.PostConstruct;
+import jakarta.annotation.PreDestroy;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Range;
+import org.springframework.data.redis.connection.RedisConnection;
 import org.springframework.data.redis.connection.stream.*;
 import org.springframework.data.redis.core.Cursor;
 import org.springframework.data.redis.core.RedisCallback;
@@ -42,6 +44,39 @@ public class ChatStreamRedisAdapter {
     private final Set<String> knownStreamKeys = ConcurrentHashMap.newKeySet();
     private final Set<String> initializedGroups = ConcurrentHashMap.newKeySet();
     private final Set<String> initializedPartitionGroups = ConcurrentHashMap.newKeySet();
+    // 풀 없는 LettuceConnectionFactory 에서 XREADGROUP BLOCK 호출마다 전용 TCP 연결이 새로 열리고 닫히는 것을
+    // 막기 위해 파티션 소비 전용 장기 연결 하나를 유지한다.
+    private final Object blockingConnectionLock = new Object();
+    private volatile RedisConnection blockingConnection;
+
+    @PreDestroy
+    public void destroy() {
+        closeBlockingConnection();
+    }
+
+    public void closeBlockingConnection() {
+        RedisConnection conn;
+        synchronized (blockingConnectionLock) {
+            conn = blockingConnection;
+            blockingConnection = null;
+        }
+        if (conn != null) {
+            try {
+                conn.close();
+            } catch (Exception e) {
+                log.debug("[ChatStream] Failed to close blocking Redis connection: {}", e.getMessage());
+            }
+        }
+    }
+
+    private RedisConnection getOrCreateBlockingConnection() {
+        synchronized (blockingConnectionLock) {
+            if (blockingConnection == null || blockingConnection.isClosed()) {
+                blockingConnection = redisTemplate.getRequiredConnectionFactory().getConnection();
+            }
+            return blockingConnection;
+        }
+    }
 
     @PostConstruct
     public void init() {
@@ -138,26 +173,47 @@ public class ChatStreamRedisAdapter {
     /**
      * 고정 파티션(chat:messages:{0..N-1}) 전체를 XREADGROUP BLOCK 1회로 읽는다.
      * blockMs <= 0 이면 BLOCK 없이 즉시 반환한다(Redis BLOCK 0 은 무기한 대기).
+     * 장기 전용 연결 하나를 재사용해 BLOCK 주기마다 TCP 연결을 새로 열고 닫지 않는다.
      */
     @SuppressWarnings("unchecked")
     public List<MapRecord<String, String, String>> readPartitionMessages() {
         List<String> keys = getPartitionStreamKeys();
-        StreamOffset<String>[] offsets = keys.stream()
-                .map(key -> StreamOffset.create(key, ReadOffset.lastConsumed()))
+        StreamOffset<byte[]>[] offsets = keys.stream()
+                .map(key -> StreamOffset.create(serialize(key), ReadOffset.lastConsumed()))
                 .toArray(StreamOffset[]::new);
         StreamReadOptions options = StreamReadOptions.empty().count(props.getBatchSize());
         if (props.getBlockMs() > 0) {
             options = options.block(Duration.ofMillis(props.getBlockMs()));
         }
+        RedisConnection conn = getOrCreateBlockingConnection();
         try {
-            return streamOps().read(
+            List<ByteRecord> rawRecords = conn.streamCommands().xReadGroup(
                     Consumer.from(props.getGroup(), consumerName),
                     options,
                     offsets
             );
+            if (rawRecords == null || rawRecords.isEmpty()) {
+                return Collections.emptyList();
+            }
+            List<MapRecord<String, String, String>> records = new ArrayList<>(rawRecords.size());
+            for (ByteRecord raw : rawRecords) {
+                String streamKey = deserialize(raw.getStream());
+                Map<String, String> body = new LinkedHashMap<>();
+                for (Map.Entry<byte[], byte[]> entry : raw.getValue().entrySet()) {
+                    String field = deserialize(entry.getKey());
+                    String value = deserialize(entry.getValue());
+                    if (field != null) {
+                        body.put(field, value);
+                    }
+                }
+                records.add(MapRecord.create(streamKey, body).withId(raw.getId()));
+            }
+            return records;
         } catch (Exception e) {
             if (containsError(e, "NOGROUP")) {
                 initializedPartitionGroups.clear();
+            } else {
+                closeBlockingConnection();
             }
             throw e;
         }

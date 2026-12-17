@@ -57,6 +57,7 @@ public class ChatStreamConsumerWorker implements SmartLifecycle {
             }
             consumerThread = null;
         }
+        redisAdapter.closeBlockingConnection();
     }
 
     @Override
