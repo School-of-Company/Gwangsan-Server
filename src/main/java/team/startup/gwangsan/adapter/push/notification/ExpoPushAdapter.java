@@ -128,6 +128,11 @@ public class ExpoPushAdapter implements PushSenderPort {
                     m.put("body", message.body());
                     m.put("sound", "default");
                     m.put("data", data);
+                    if (message.collapseKey() != null && !message.collapseKey().isBlank()) {
+                        // Android FCM notification.tag 및 iOS APNs apns-collapse-id 로 중복 표시를 억제한다.
+                        m.put("tag", message.collapseKey());
+                        m.put("collapseId", message.collapseKey());
+                    }
                     return m;
                 })
                 .toList();
