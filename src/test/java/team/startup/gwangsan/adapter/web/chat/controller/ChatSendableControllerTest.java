@@ -38,7 +38,7 @@ class ChatSendableControllerTest {
         when(rooms.load(10L)).thenReturn(Optional.of(new ChatRoom(10L, 20L, 1L, 2L, null, null)));
         ValidateChatSendableService service = new ValidateChatSendableService(rooms, mock(ChatBlockPort.class),
                 new ChatImageBridge(new ImageQueryService(imageRepository)));
-        ChatController controller = new ChatController(null, null, null, null, null, null, service, null, null);
+        ChatController controller = new ChatController(null, null, null, null, null, null, null, service, null, null);
         mvc = MockMvcBuilders.standaloneSetup(controller)
                 .setCustomArgumentResolvers(ChatControllerStandaloneTest.FIXED_ACTOR)
                 .setControllerAdvice(new GlobalExceptionHandler()).build();
