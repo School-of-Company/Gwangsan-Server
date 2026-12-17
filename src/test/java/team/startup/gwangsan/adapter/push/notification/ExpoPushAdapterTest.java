@@ -193,16 +193,16 @@ class ExpoPushAdapterTest {
             respond(500, "e");
             respond(500, "e");
 
-            assertThat(adapter.send(CHAT, List.of(T1))).isEqualTo(PushOutcome.FAILED);
+            assertThat(adapter.send(CHAT, List.of(T1))).isEqualTo(PushOutcome.TRANSIENT_FAILED);
             assertThat(requests).hasSize(3);
         }
 
         @Test
-        @DisplayName("연결 실패도 재시도 후 FAILED")
+        @DisplayName("연결 실패도 재시도 후 TRANSIENT_FAILED")
         void it_retries_connection_failure() {
             server.stop(0);
 
-            assertThat(adapter.send(CHAT, List.of(T1))).isEqualTo(PushOutcome.FAILED);
+            assertThat(adapter.send(CHAT, List.of(T1))).isEqualTo(PushOutcome.TRANSIENT_FAILED);
         }
 
         @Test
@@ -226,26 +226,26 @@ class ExpoPushAdapterTest {
         void it_does_not_retry_4xx() {
             respond(400, "{\"errors\":[]}");
 
-            assertThat(adapter.send(CHAT, List.of(T1))).isEqualTo(PushOutcome.FAILED);
+            assertThat(adapter.send(CHAT, List.of(T1))).isEqualTo(PushOutcome.PERMANENT_FAILED);
             assertThat(requests).hasSize(1);
         }
 
         @Test
-        @DisplayName("ticket DeviceNotRegistered 를 재시도하지 않고 FAILED (기존: 예약 유형은 청크 전체 3회 재전송)")
+        @DisplayName("ticket DeviceNotRegistered 를 재시도하지 않고 PERMANENT_FAILED (기존: 예약 유형은 청크 전체 3회 재전송)")
         void it_does_not_retry_device_not_registered() {
             respond(200, "{\"data\":[{\"status\":\"ok\"}," + ticketError("DeviceNotRegistered") + "]}");
 
             PushMessage reminder = new PushMessage("시민화폐, 광산", "본문", NotificationType.RESERVATION_REMINDER, 3L);
-            assertThat(adapter.send(reminder, List.of(T1, T2))).isEqualTo(PushOutcome.FAILED);
+            assertThat(adapter.send(reminder, List.of(T1, T2))).isEqualTo(PushOutcome.PERMANENT_FAILED);
             assertThat(requests).hasSize(1);
         }
 
         @Test
-        @DisplayName("ticket 수가 요청과 다르면 토큰을 특정할 수 없으므로 재시도하지 않는다")
+        @DisplayName("ticket 수가 요청과 다르면 토큰을 특정할 수 없으므로 재시도하지 않고 PERMANENT_FAILED")
         void it_does_not_retry_misaligned_tickets() {
             respond(200, "{\"data\":[" + ticketError("MessageRateExceeded") + "]}");
 
-            assertThat(adapter.send(CHAT, List.of(T1, T2))).isEqualTo(PushOutcome.FAILED);
+            assertThat(adapter.send(CHAT, List.of(T1, T2))).isEqualTo(PushOutcome.PERMANENT_FAILED);
             assertThat(requests).hasSize(1);
         }
     }

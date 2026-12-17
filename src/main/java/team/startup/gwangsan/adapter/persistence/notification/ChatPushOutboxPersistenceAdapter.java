@@ -24,9 +24,10 @@ public class ChatPushOutboxPersistenceAdapter implements ChatPushOutboxPort {
     @Transactional
     public void enqueue(Long messageId, Long recipientId, Long roomId, LocalDateTime now) {
         entityManager.createNativeQuery("""
-                        INSERT IGNORE INTO tbl_chat_push_outbox
+                        INSERT INTO tbl_chat_push_outbox
                             (message_id, recipient_id, room_id, status, attempt_count, next_retry_at, created_at, updated_at)
                         VALUES (:messageId, :recipientId, :roomId, 'PENDING', 0, :now, :now, :now)
+                        ON DUPLICATE KEY UPDATE outbox_id = outbox_id
                         """)
                 .setParameter("messageId", messageId)
                 .setParameter("recipientId", recipientId)
@@ -35,6 +36,10 @@ public class ChatPushOutboxPersistenceAdapter implements ChatPushOutboxPort {
                 .executeUpdate();
     }
 
+    /**
+     * idx_chat_push_outbox_pending 과 idx_chat_push_outbox_lease 를 각각 타도록
+     * PENDING 선점과 만료된 PROCESSING 선점을 별도 쿼리로 실행하고, 선점 시점에 attempt_count 를 1 올린다.
+     */
     @Override
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     @SuppressWarnings("unchecked")
@@ -42,19 +47,34 @@ public class ChatPushOutboxPersistenceAdapter implements ChatPushOutboxPort {
         Timestamp nowTs = Timestamp.valueOf(now);
         Timestamp leaseTs = Timestamp.valueOf(leaseUntil);
 
-        List<Object[]> rows = entityManager.createNativeQuery("""
+        List<Object[]> rows = new ArrayList<>(entityManager.createNativeQuery("""
                         SELECT outbox_id, message_id, recipient_id, room_id, status, attempt_count,
                                next_retry_at, lease_until, sent_at, last_error, created_at, updated_at
                         FROM tbl_chat_push_outbox
-                        WHERE (status = 'PENDING' AND next_retry_at <= :now)
-                           OR (status = 'PROCESSING' AND lease_until <= :now)
-                        ORDER BY outbox_id ASC
+                        WHERE status = 'PENDING' AND next_retry_at <= :now
+                        ORDER BY next_retry_at ASC, outbox_id ASC
                         LIMIT :batchSize
                         FOR UPDATE SKIP LOCKED
                         """)
                 .setParameter("now", nowTs)
                 .setParameter("batchSize", batchSize)
-                .getResultList();
+                .getResultList());
+
+        int remaining = batchSize - rows.size();
+        if (remaining > 0) {
+            rows.addAll(entityManager.createNativeQuery("""
+                            SELECT outbox_id, message_id, recipient_id, room_id, status, attempt_count,
+                                   next_retry_at, lease_until, sent_at, last_error, created_at, updated_at
+                            FROM tbl_chat_push_outbox
+                            WHERE status = 'PROCESSING' AND lease_until <= :now
+                            ORDER BY lease_until ASC, outbox_id ASC
+                            LIMIT :remaining
+                            FOR UPDATE SKIP LOCKED
+                            """)
+                    .setParameter("now", nowTs)
+                    .setParameter("remaining", remaining)
+                    .getResultList());
+        }
 
         if (rows.isEmpty()) {
             return List.of();
@@ -64,6 +84,7 @@ public class ChatPushOutboxPersistenceAdapter implements ChatPushOutboxPort {
         List<ChatPushOutbox> claimed = new ArrayList<>(rows.size());
         for (Object[] row : rows) {
             Long id = ((Number) row[0]).longValue();
+            int nextAttemptCount = ((Number) row[5]).intValue() + 1;
             ids.add(id);
             claimed.add(new ChatPushOutbox(
                     id,
@@ -71,7 +92,7 @@ public class ChatPushOutboxPersistenceAdapter implements ChatPushOutboxPort {
                     ((Number) row[2]).longValue(),
                     ((Number) row[3]).longValue(),
                     ChatPushOutboxStatus.PROCESSING,
-                    ((Number) row[5]).intValue(),
+                    nextAttemptCount,
                     toLocalDateTime(row[6]),
                     leaseUntil,
                     toLocalDateTime(row[8]),
@@ -83,7 +104,10 @@ public class ChatPushOutboxPersistenceAdapter implements ChatPushOutboxPort {
 
         entityManager.createNativeQuery("""
                         UPDATE tbl_chat_push_outbox
-                        SET status = 'PROCESSING', lease_until = :leaseUntil, updated_at = :now
+                        SET status = 'PROCESSING',
+                            attempt_count = attempt_count + 1,
+                            lease_until = :leaseUntil,
+                            updated_at = :now
                         WHERE outbox_id IN (:ids)
                         """)
                 .setParameter("leaseUntil", leaseTs)

@@ -74,17 +74,24 @@ public class ExpoPushAdapter implements PushSenderPort {
         }
 
         Map<String, String> data = buildData(message.type(), message.sourceId());
-        boolean failed = false;
+        boolean transientFailed = false;
+        boolean permanentFailed = false;
         for (int i = 0; i < expoTokens.size(); i += CHUNK_SIZE) {
             List<String> chunk = expoTokens.subList(i, Math.min(i + CHUNK_SIZE, expoTokens.size()));
-            if (!sendChunk(chunk, message, data)) {
-                failed = true;
+            PushOutcome chunkOutcome = sendChunk(chunk, message, data);
+            if (chunkOutcome == PushOutcome.TRANSIENT_FAILED) {
+                transientFailed = true;
+            } else if (chunkOutcome == PushOutcome.PERMANENT_FAILED) {
+                permanentFailed = true;
             }
         }
-        return failed ? PushOutcome.FAILED : PushOutcome.SENT;
+        if (transientFailed) {
+            return PushOutcome.TRANSIENT_FAILED;
+        }
+        return permanentFailed ? PushOutcome.PERMANENT_FAILED : PushOutcome.SENT;
     }
 
-    private boolean sendChunk(List<String> chunk, PushMessage message, Map<String, String> data) {
+    private PushOutcome sendChunk(List<String> chunk, PushMessage message, Map<String, String> data) {
         AtomicReference<List<String>> targets = new AtomicReference<>(chunk);
         AtomicBoolean permanentFailure = new AtomicBoolean(false);
         try {
@@ -109,14 +116,14 @@ public class ExpoPushAdapter implements PushSenderPort {
         } catch (Exception e) {
             log.error("[Expo] 최종 실패: kind=TRANSIENT, type={}, sourceId={}, tokens={}, error_type={}",
                     message.type(), message.sourceId(), targets.get().size(), e.getClass().getName(), e);
-            return false;
+            return PushOutcome.TRANSIENT_FAILED;
         }
         if (permanentFailure.get()) {
             log.error("[Expo] 최종 실패: kind=PERMANENT, type={}, sourceId={}, tokens={}",
                     message.type(), message.sourceId(), chunk.size());
-            return false;
+            return PushOutcome.PERMANENT_FAILED;
         }
-        return true;
+        return PushOutcome.SENT;
     }
 
     private String post(List<String> tokens, PushMessage message, Map<String, String> data) {

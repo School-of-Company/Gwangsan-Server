@@ -20,9 +20,10 @@ import java.util.function.Supplier;
 
 /**
  * 채팅 푸시 아웃박스 릴레이.
- * DB 트랜잭션을 열지 않고 리스 선점(짧은 트랜잭션) → 외부 푸시 전송 → 결과 기록(짧은 트랜잭션) 순서로 처리한다.
+ * DB 트랜잭션을 열지 않고 리스 선점(attempt_count 증가 포함, 짧은 트랜잭션) → 외부 푸시 전송 → 결과 기록(짧은 트랜잭션) 순서로 처리한다.
  * 항목 전송 직전 리스 만료(안전 여유 포함)를 확인해 남은 항목은 다음 주기로 넘기고,
  * 결과 기록은 자신이 선점한 lease_until 과 일치할 때만 조건부로 갱신한다.
+ * 영구 실패(PERMANENT_FAILED)는 재시도하지 않고 즉시 FAILED 로 전환하며, 일시 실패(TRANSIENT_FAILED)만 백오프 재시도한다.
  */
 @Slf4j
 @Service
@@ -55,6 +56,17 @@ public class RelayChatPushOutboxService implements RelayChatPushOutboxUseCase {
         int processed = 0;
         for (ChatPushOutbox item : claimed) {
             LocalDateTime beforeSend = clock.get().truncatedTo(ChronoUnit.MICROS);
+            if (ChatPushOutboxRetryPolicy.exceededMaxAttempts(item.attemptCount())) {
+                if (outboxPort.markFailed(item.id(), leaseUntil, item.attemptCount(),
+                        "LEASE_EXPIRED_MAX_ATTEMPTS_EXCEEDED", beforeSend)) {
+                    log.error("[ChatPushOutbox] 리스 만료 반복으로 최대 시도({}) 초과하여 FAILED 전환. outboxId={}, messageId={}, attempts={}",
+                            ChatPushOutboxRetryPolicy.MAX_ATTEMPTS, item.id(), item.messageId(), item.attemptCount());
+                } else {
+                    logLeaseLost(item, leaseUntil, "FAILED");
+                }
+                processed++;
+                continue;
+            }
             if (!beforeSend.isBefore(sendDeadline)) {
                 log.warn("[ChatPushOutbox] 리스 만료 임박으로 남은 항목 전송을 다음 주기로 넘깁니다. processed={}, remaining={}, leaseUntil={}",
                         processed, claimed.size() - processed, leaseUntil);
@@ -79,19 +91,29 @@ public class RelayChatPushOutboxService implements RelayChatPushOutboxUseCase {
                 }
                 return;
             }
-            handleFailure(item, expectedLeaseUntil, "PUSH_DELIVERY_FAILED", finishedAt);
+            if (!outcome.isRetryable()) {
+                if (outboxPort.markFailed(item.id(), expectedLeaseUntil, item.attemptCount(),
+                        "PUSH_PERMANENT_FAILED", finishedAt)) {
+                    log.warn("[ChatPushOutbox] 영구 실패로 재시도 없이 FAILED 전환. outboxId={}, messageId={}, roomId={}, recipientId={}",
+                            item.id(), item.messageId(), item.roomId(), item.recipientId());
+                } else {
+                    logLeaseLost(item, expectedLeaseUntil, "FAILED");
+                }
+                return;
+            }
+            handleTransientFailure(item, expectedLeaseUntil, "PUSH_TRANSIENT_FAILED", finishedAt);
         } catch (Exception e) {
             LocalDateTime failedAt = clock.get().truncatedTo(ChronoUnit.MICROS);
             log.warn("[ChatPushOutbox] 전송 중 예외 발생. outboxId={}, messageId={}, attempt={}",
-                    item.id(), item.messageId(), item.attemptCount() + 1, e);
-            handleFailure(item, expectedLeaseUntil, formatError(e), failedAt);
+                    item.id(), item.messageId(), item.attemptCount(), e);
+            handleTransientFailure(item, expectedLeaseUntil, formatError(e), failedAt);
         }
     }
 
-    private void handleFailure(ChatPushOutbox item, LocalDateTime expectedLeaseUntil, String error, LocalDateTime now) {
-        int nextAttempt = item.attemptCount() + 1;
-        if (ChatPushOutboxRetryPolicy.isExhausted(nextAttempt)) {
-            if (outboxPort.markFailed(item.id(), expectedLeaseUntil, nextAttempt, error, now)) {
+    private void handleTransientFailure(ChatPushOutbox item, LocalDateTime expectedLeaseUntil, String error, LocalDateTime now) {
+        int attempts = item.attemptCount();
+        if (ChatPushOutboxRetryPolicy.isExhausted(attempts)) {
+            if (outboxPort.markFailed(item.id(), expectedLeaseUntil, attempts, error, now)) {
                 log.error("[ChatPushOutbox] 최대 재시도({}) 초과로 FAILED 전환. outboxId={}, messageId={}, roomId={}, recipientId={}",
                         ChatPushOutboxRetryPolicy.MAX_ATTEMPTS, item.id(), item.messageId(), item.roomId(), item.recipientId());
             } else {
@@ -99,8 +121,8 @@ public class RelayChatPushOutboxService implements RelayChatPushOutboxUseCase {
             }
             return;
         }
-        LocalDateTime nextRetryAt = now.plus(ChatPushOutboxRetryPolicy.backoffForAttempt(nextAttempt));
-        if (!outboxPort.markRetry(item.id(), expectedLeaseUntil, nextAttempt, nextRetryAt, error, now)) {
+        LocalDateTime nextRetryAt = now.plus(ChatPushOutboxRetryPolicy.backoffForAttempt(attempts));
+        if (!outboxPort.markRetry(item.id(), expectedLeaseUntil, attempts, nextRetryAt, error, now)) {
             logLeaseLost(item, expectedLeaseUntil, "PENDING");
         }
     }
