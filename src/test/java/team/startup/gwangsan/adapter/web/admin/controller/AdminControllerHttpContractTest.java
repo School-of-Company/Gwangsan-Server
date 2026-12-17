@@ -15,6 +15,7 @@ import org.springframework.web.method.support.ModelAndViewContainer;
 import team.startup.gwangsan.application.admin.data.*;
 import team.startup.gwangsan.application.admin.port.in.*;
 import team.startup.gwangsan.domain.admin.exception.AdminPlaceMismatchException;
+import team.startup.gwangsan.domain.admin.exception.InvalidGwangsanAdjustmentException;
 import team.startup.gwangsan.domain.admin.exception.InvalidMemberLocationUpdateException;
 import team.startup.gwangsan.domain.admin.model.AlertType;
 import team.startup.gwangsan.domain.admin.exception.NotFoundAdminAlertException;
@@ -174,6 +175,29 @@ class AdminControllerHttpContractTest {
                     .andExpect(status().isOk()).andExpect(content().string(""));
 
             verify(adjustGwangsan).execute(new AdjustGwangsanCommand(ADMIN, 13L, 5000));
+        }
+
+        @Test
+        void it_maps_zero_gwangsan_adjustment_to_specific_message() throws Exception {
+            doThrow(new InvalidGwangsanAdjustmentException()).when(adjustGwangsan)
+                    .execute(new AdjustGwangsanCommand(ADMIN, 13L, 0));
+
+            mvc.perform(patch("/api/admin/gwangsan/13").contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"gwangsan\":0}"))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.status").value(400))
+                    .andExpect(jsonPath("$.message").value("조정할 광산은 0일 수 없습니다."));
+        }
+
+        @Test
+        void it_rejects_missing_gwangsan_before_service_call() throws Exception {
+            mvc.perform(patch("/api/admin/gwangsan/13").contentType(MediaType.APPLICATION_JSON)
+                            .content("{}"))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.status").value(400))
+                    .andExpect(jsonPath("$.message").value("잘못된 요청입니다."));
+
+            verifyNoInteractions(adjustGwangsan);
         }
 
         @Test
