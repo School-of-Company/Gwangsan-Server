@@ -49,12 +49,16 @@ class SendPushServiceTest {
         }
 
         @Test
-        @DisplayName("예약 리마인더가 최종 실패하면 PushDeliveryFailedException 을 던진다 (sentAt 미기록 계약)")
+        @DisplayName("예약 리마인더가 최종 실패(일시·영구 모두)하면 PushDeliveryFailedException 을 던진다 (sentAt 미기록 계약)")
         void it_throws_for_failed_reminder() {
             when(loadPushTokensPort.loadTokens(any())).thenReturn(List.of("a"));
-            when(pushSenderPort.send(any(), any())).thenReturn(PushOutcome.FAILED);
             PushMessage reminder = new PushMessage("시민화폐, 광산", "본문", NotificationType.RESERVATION_REMINDER, 3L);
 
+            when(pushSenderPort.send(any(), any())).thenReturn(PushOutcome.TRANSIENT_FAILED);
+            assertThatThrownBy(() -> service.send(new SendPushCommand(List.of(1L), reminder)))
+                    .isInstanceOf(PushDeliveryFailedException.class);
+
+            when(pushSenderPort.send(any(), any())).thenReturn(PushOutcome.PERMANENT_FAILED);
             assertThatThrownBy(() -> service.send(new SendPushCommand(List.of(1L), reminder)))
                     .isInstanceOf(PushDeliveryFailedException.class);
         }
@@ -63,12 +67,12 @@ class SendPushServiceTest {
         @DisplayName("예약 취소·일반 푸시의 실패는 결과로만 돌려준다")
         void it_returns_failure_for_other_types() {
             when(loadPushTokensPort.loadTokens(any())).thenReturn(List.of("a"));
-            when(pushSenderPort.send(any(), any())).thenReturn(PushOutcome.FAILED);
+            when(pushSenderPort.send(any(), any())).thenReturn(PushOutcome.TRANSIENT_FAILED);
 
             assertThat(service.send(new SendPushCommand(List.of(1L),
-                    new PushMessage("t", "b", NotificationType.RESERVATION_CANCEL, 3L)))).isEqualTo(PushOutcome.FAILED);
+                    new PushMessage("t", "b", NotificationType.RESERVATION_CANCEL, 3L)))).isEqualTo(PushOutcome.TRANSIENT_FAILED);
             assertThat(service.send(new SendPushCommand(List.of(1L),
-                    PushMessage.byType(NotificationType.NOTICE, 3L)))).isEqualTo(PushOutcome.FAILED);
+                    PushMessage.byType(NotificationType.NOTICE, 3L)))).isEqualTo(PushOutcome.TRANSIENT_FAILED);
         }
 
         @Test
