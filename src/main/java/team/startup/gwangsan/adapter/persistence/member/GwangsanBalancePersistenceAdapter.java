@@ -18,7 +18,8 @@ import java.util.Optional;
 
 /**
  * 잔액은 엔티티 값이 아니라 UPDATE … SET gwangsan = gwangsan + :delta 로 바꾼다.
- * 반영 후 잔액은 1차 캐시의 낡은 엔티티가 아니라 스칼라 쿼리로 다시 읽는다(행 잠금을 쥔 상태라 정확하다).
+ * 반영 후 잔액은 1차 캐시의 낡은 엔티티가 아니라 잠금 읽기(FOR UPDATE)로 다시 읽는다.
+ * delta 가 0이면 UPDATE 가 행을 바꾸지 않아 REPEATABLE READ 의 일반 SELECT 가 이전 스냅샷을 읽기 때문이다.
  */
 @Component
 @RequiredArgsConstructor
@@ -32,7 +33,7 @@ public class GwangsanBalancePersistenceAdapter implements GwangsanBalancePort {
         if (memberDetailJpaRepository.addGwangsan(memberId, delta) == 0) {
             throw new NotFoundMemberDetailException();
         }
-        return memberDetailJpaRepository.findGwangsan(memberId).orElseThrow(NotFoundMemberDetailException::new);
+        return memberDetailJpaRepository.findGwangsanForUpdate(memberId).orElseThrow(NotFoundMemberDetailException::new);
     }
 
     @Override
