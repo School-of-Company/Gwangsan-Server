@@ -270,5 +270,38 @@ class ChatStreamConsumerWorkerTest {
             assertThat(worker.isRunning()).isFalse();
             verify(redisAdapter).closeBlockingConnection();
         }
+
+        @Test
+        @DisplayName("stop()은 처리 중인 배치가 정상 종료되도록 interrupt 없이 먼저 대기한다")
+        void it_waits_gracefully_without_interrupting_in_flight_batch() throws Exception {
+            CountDownLatch processing = new CountDownLatch(1);
+            AtomicReference<Boolean> interruptedDuringProcess = new AtomicReference<>(false);
+            MapRecord<String, String, String> record = MapRecord.create(
+                    "chat:messages:0", Map.of("messageId", "101")
+            ).withId(RecordId.of("1700000000000-0"));
+
+            when(redisAdapter.readPartitionMessages()).thenReturn(List.of(record));
+            doAnswer(invocation -> {
+                processing.countDown();
+                try {
+                    Thread.sleep(150);
+                } catch (InterruptedException e) {
+                    interruptedDuringProcess.set(true);
+                    Thread.currentThread().interrupt();
+                }
+                return null;
+            }).when(processor).process("chat:messages:0", record, 0);
+
+            worker.start();
+            try {
+                assertThat(processing.await(5, TimeUnit.SECONDS)).isTrue();
+            } finally {
+                worker.stop();
+            }
+
+            assertThat(interruptedDuringProcess.get()).isFalse();
+            assertThat(worker.isRunning()).isFalse();
+            verify(redisAdapter).closeBlockingConnection();
+        }
     }
 }

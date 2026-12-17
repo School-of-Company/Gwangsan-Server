@@ -49,10 +49,15 @@ public class ChatStreamConsumerWorker implements SmartLifecycle {
         }
         Thread thread = consumerThread;
         if (thread != null) {
-            thread.interrupt();
+            long waitMs = Math.max(1000L, props.getBlockMs() + 500L);
             try {
-                thread.join(Math.max(1000L, props.getBlockMs() + 500L));
+                thread.join(waitMs);
+                if (thread.isAlive()) {
+                    thread.interrupt();
+                    thread.join(1000L);
+                }
             } catch (InterruptedException e) {
+                thread.interrupt();
                 Thread.currentThread().interrupt();
             }
             consumerThread = null;
