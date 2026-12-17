@@ -67,7 +67,6 @@ cors:
 chat:
   stream:
     group: ${CHAT_STREAM_GROUP:chat-message-persistors}
-    partitionCount: ${CHAT_STREAM_PARTITION_COUNT:16}
     batchSize: ${CHAT_STREAM_BATCH_SIZE:10}
     blockMs: ${CHAT_STREAM_BLOCK_MS:500}
     claimIdleMs: ${CHAT_STREAM_CLAIM_IDLE_MS:30000}
