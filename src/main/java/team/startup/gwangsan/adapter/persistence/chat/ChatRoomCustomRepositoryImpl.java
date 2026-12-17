@@ -1,6 +1,7 @@
 package team.startup.gwangsan.adapter.persistence.chat;
 
 import com.querydsl.core.types.Projections;
+import com.querydsl.core.types.dsl.BooleanExpression;
 import com.querydsl.core.types.dsl.CaseBuilder;
 import com.querydsl.jpa.impl.JPAQueryFactory;
 import jakarta.persistence.EntityManager;
@@ -75,11 +76,7 @@ public class ChatRoomCustomRepositoryImpl implements ChatRoomCustomRepository {
                 .from(chatRoom)
                 .join(chatRoom.buyer, buyer)
                 .join(chatRoom.seller, seller)
-                .where(chatRoom.isActive.isTrue()
-                        .and(
-                                chatRoom.buyer.id.eq(memberId).and(chatRoom.hiddenByBuyerAt.isNull())
-                                        .or(chatRoom.seller.id.eq(memberId).and(chatRoom.hiddenBySellerAt.isNull()))
-                        ))
+                .where(visibleTo(memberId))
                 .fetch();
 
         if (rooms.isEmpty()) {
@@ -148,6 +145,23 @@ public class ChatRoomCustomRepositoryImpl implements ChatRoomCustomRepository {
         }
 
         return result;
+    }
+
+    @Override
+    public List<Long> findRoomIdsByMemberId(Long memberId) {
+        return queryFactory
+                .select(chatRoom.id)
+                .from(chatRoom)
+                .where(visibleTo(memberId))
+                .fetch();
+    }
+
+    private BooleanExpression visibleTo(Long memberId) {
+        return chatRoom.isActive.isTrue()
+                .and(
+                        chatRoom.buyer.id.eq(memberId).and(chatRoom.hiddenByBuyerAt.isNull())
+                                .or(chatRoom.seller.id.eq(memberId).and(chatRoom.hiddenBySellerAt.isNull()))
+                );
     }
 
     @Override
