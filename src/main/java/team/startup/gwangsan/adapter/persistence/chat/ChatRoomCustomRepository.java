@@ -14,5 +14,7 @@ public interface ChatRoomCustomRepository {
 
     List<ChatRoomListRow> findRoomsByMemberId(Long memberId);
 
+    List<Long> findRoomIdsByMemberId(Long memberId);
+
     Optional<ChatRoomJpaEntity> findByRoomIdWithSellerAndProduct(Long roomId);
 }
