@@ -138,7 +138,23 @@ class ExpoPushAdapterTest {
             assertThat(first.get("body").getAsString()).isEqualTo("새로운 메세지가 도착했습니다.");
             assertThat(first.get("sound").getAsString()).isEqualTo("default");
             assertThat(first.getAsJsonObject("data").get("roomId").getAsString()).isEqualTo("5");
+            assertThat(first.has("tag")).isFalse();
+            assertThat(first.has("collapseId")).isFalse();
             assertThat(sentTokens(0)).as("중복·비Expo 토큰 제외").containsExactly(T1, T2);
+        }
+
+        @Test
+        @DisplayName("collapseKey 가 있으면 Android tag 와 iOS collapseId 를 함께 전송한다")
+        void it_sends_collapse_key_as_tag_and_collapse_id() {
+            respond(200, ok(1));
+            PushMessage chatWithCollapseKey = PushMessage.chatting(5L, 777L);
+
+            assertThat(adapter.send(chatWithCollapseKey, List.of(T1))).isEqualTo(PushOutcome.SENT);
+
+            var first = JsonParser.parseString(requests.getFirst()).getAsJsonArray().get(0).getAsJsonObject();
+            assertThat(first.get("tag").getAsString()).isEqualTo("777");
+            assertThat(first.get("collapseId").getAsString()).isEqualTo("777");
+            assertThat(first.getAsJsonObject("data").get("roomId").getAsString()).isEqualTo("5");
         }
 
         @Test

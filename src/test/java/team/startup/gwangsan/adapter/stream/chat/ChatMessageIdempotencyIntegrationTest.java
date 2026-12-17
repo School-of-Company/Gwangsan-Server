@@ -56,10 +56,11 @@ import team.startup.gwangsan.adapter.persistence.image.ImageJpaEntity;
 import team.startup.gwangsan.adapter.persistence.member.MemberJpaEntity;
 import team.startup.gwangsan.domain.member.model.MemberRole;
 import team.startup.gwangsan.domain.member.model.MemberStatus;
+import team.startup.gwangsan.adapter.persistence.notification.ChatPushOutboxPersistenceAdapter;
 import team.startup.gwangsan.adapter.persistence.notification.DeviceToken;
+import team.startup.gwangsan.application.notification.service.EnqueueChatPushService;
 import team.startup.gwangsan.domain.notification.model.OsType;
 import team.startup.gwangsan.adapter.persistence.notification.DeviceTokenRepository;
-import team.startup.gwangsan.adapter.event.notification.PushRequestedEvent;
 import team.startup.gwangsan.infrastructure.config.QueryDslConfig;
 import team.startup.gwangsan.adapter.persistence.block.MemberBlockPersistenceAdapter;
 import team.startup.gwangsan.application.block.service.BlockQueryService;
@@ -88,7 +89,8 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 @ImportAutoConfiguration(RedisAutoConfiguration.class)
 @Import({QueryDslConfig.class, SaveChatMessageService.class, ChatMessageMutationService.class,
         ChatRoomPersistenceAdapter.class, ChatMessagePersistenceAdapter.class, ChatMemberBridge.class, MemberAccountService.class, MemberPersistenceAdapter.class, ChatBlockBridge.class,
-        ChatPushBridge.class, ChatMessageMutationEventPublisher.class, BlockQueryService.class, MemberBlockPersistenceAdapter.class,
+        ChatPushBridge.class, EnqueueChatPushService.class, ChatPushOutboxPersistenceAdapter.class,
+        ChatMessageMutationEventPublisher.class, BlockQueryService.class, MemberBlockPersistenceAdapter.class,
         ChatMessageIdempotencyIntegrationTest.EventConfiguration.class})
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
 class ChatMessageIdempotencyIntegrationTest {
@@ -116,10 +118,7 @@ class ChatMessageIdempotencyIntegrationTest {
     }
 
     static class CommittedEvents {
-        final AtomicInteger count = new AtomicInteger();
         final AtomicInteger mutations = new AtomicInteger();
-        @TransactionalEventListener
-        public void receive(PushRequestedEvent event) { count.incrementAndGet(); }
 
         @TransactionalEventListener
         public void receive(ChatMessageMutationEvent event) { mutations.incrementAndGet(); }
@@ -163,7 +162,7 @@ class ChatMessageIdempotencyIntegrationTest {
         });
         deviceTokens.save(DeviceToken.builder().deviceId("test-device").userId(fixture.sellerId())
                 .deviceToken("test-token").osType(OsType.ANDROID).build());
-        events.count.set(0);
+        jdbc.update("DELETE FROM tbl_chat_push_outbox");
         events.mutations.set(0);
         stream = "chat:room:" + fixture.roomId() + ":messages";
         props = new ChatStreamProperties();
@@ -193,7 +192,7 @@ class ChatMessageIdempotencyIntegrationTest {
         assertThat(jdbc.queryForObject("SELECT room_id FROM tbl_chat_message WHERE message_id=?", Long.class, 5001L)).isEqualTo(fixture.roomId());
         assertThat(jdbc.queryForObject("SELECT created_at FROM tbl_chat_message WHERE message_id=?", LocalDateTime.class, 5001L))
                 .isEqualTo(at);
-        assertThat(events.count.get()).isZero();
+        assertThat(outboxCount()).isZero();
     }
 
     @Test
@@ -219,7 +218,7 @@ class ChatMessageIdempotencyIntegrationTest {
         assertThat(jdbc.queryForObject("SELECT content FROM tbl_chat_message WHERE message_id=?", String.class, 1011L))
                 .isEqualTo("edited");
         assertThat(messageCount(1011L)).isEqualTo(1);
-        assertThat(events.count.get()).isEqualTo(1);
+        assertThat(outboxCount()).isEqualTo(1);
     }
 
     @Test
@@ -234,7 +233,7 @@ class ChatMessageIdempotencyIntegrationTest {
 
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM tbl_chat_message WHERE message_id=? AND deleted_at IS NULL", Long.class, 1012L)).isZero();
         assertThat(linkCount(1012L)).isZero();
-        assertThat(events.count.get()).isEqualTo(1);
+        assertThat(outboxCount()).isEqualTo(1);
         assertThat(redisTemplate.opsForStream().size(props.getDlqKey())).isZero();
     }
 
@@ -373,18 +372,18 @@ class ChatMessageIdempotencyIntegrationTest {
         for (int i = 0; i < 9; i++) publish(1002L, "IMAGE");
         worker.consumeMessages();
         assertThat(linkCount(1002L)).isEqualTo(1);
-        assertThat(events.count.get()).isEqualTo(1);
+        assertThat(outboxCount()).isEqualTo(1);
     }
 
     @Test
     void sequential_replay_does_not_publish_another_committed_notification() {
         publish(1003L, "TEXT");
         worker.consumeMessages();
-        assertThat(events.count.get()).isEqualTo(1);
+        assertThat(outboxCount()).isEqualTo(1);
         for (int i = 0; i < 9; i++) publish(1003L, "TEXT");
         worker.consumeMessages();
         assertThat(messageCount(1003L)).isEqualTo(1);
-        assertThat(events.count.get()).isEqualTo(1);
+        assertThat(outboxCount()).isEqualTo(1);
     }
 
     @Test
@@ -393,7 +392,7 @@ class ChatMessageIdempotencyIntegrationTest {
         processConcurrently();
         assertThat(messageCount(2001L)).isEqualTo(1);
         assertThat(linkCount(2001L)).isEqualTo(1);
-        assertThat(events.count.get()).isEqualTo(1);
+        assertThat(outboxCount()).isEqualTo(1);
         assertThat(pendingCount()).isZero();
         assertThat(redisTemplate.opsForStream().size(props.getRetryKey())).isZero();
         assertThat(redisTemplate.hasKey(props.getDlqKey())).isFalse();
@@ -404,7 +403,7 @@ class ChatMessageIdempotencyIntegrationTest {
         for (int i = 0; i < 8; i++) publish(2100L + i, "TEXT");
         processConcurrently();
         for (int i = 0; i < 8; i++) assertThat(messageCount(2100L + i)).isEqualTo(1);
-        assertThat(events.count.get()).isEqualTo(8);
+        assertThat(outboxCount()).isEqualTo(8);
         assertThat(pendingCount()).isZero();
     }
 
@@ -427,7 +426,7 @@ class ChatMessageIdempotencyIntegrationTest {
         assertThat(linkCount(2200L)).isEqualTo(1);
         assertThat(jdbc.queryForObject("SELECT content FROM tbl_chat_message WHERE message_id=2200", String.class))
                 .isEqualTo("message");
-        assertThat(events.count.get()).isEqualTo(1);
+        assertThat(outboxCount()).isEqualTo(1);
         assertThat(pendingCount()).isZero();
     }
 
@@ -442,7 +441,7 @@ class ChatMessageIdempotencyIntegrationTest {
         publish(2300L, "TEXT");
         worker.consumeMessages();
         assertThat(messageCount(2300L)).isEqualTo(1);
-        assertThat(events.count.get()).isEqualTo(1);
+        assertThat(outboxCount()).isEqualTo(1);
         assertThat(redisTemplate.hasKey(props.getDlqKey())).isFalse();
         assertThat(pendingCount()).isZero();
     }
@@ -463,7 +462,7 @@ class ChatMessageIdempotencyIntegrationTest {
         }
         assertThat(messageCount(2400L)).isEqualTo(1);
         assertThat(messageCount(2401L)).isEqualTo(1);
-        assertThat(events.count.get()).isZero();
+        assertThat(outboxCount()).isZero();
         assertThat(jdbc.queryForObject("SELECT hidden_by_buyer_at FROM tbl_chat_room WHERE room_id=?",
                 LocalDateTime.class, fixture.roomId())).isEqualTo(hiddenAt);
         assertThat(jdbc.queryForObject("SELECT hidden_by_seller_at FROM tbl_chat_room WHERE room_id=?",
@@ -480,11 +479,11 @@ class ChatMessageIdempotencyIntegrationTest {
         })).isInstanceOf(IllegalStateException.class);
         assertThat(messageCount(2500L)).isZero();
         assertThat(linkCount(2500L)).isZero();
-        assertThat(events.count.get()).isZero();
+        assertThat(outboxCount()).isZero();
         saveImage(2500L);
         assertThat(messageCount(2500L)).isEqualTo(1);
         assertThat(linkCount(2500L)).isEqualTo(1);
-        assertThat(events.count.get()).isEqualTo(1);
+        assertThat(outboxCount()).isEqualTo(1);
     }
 
     @Test
@@ -509,7 +508,7 @@ class ChatMessageIdempotencyIntegrationTest {
         }
         assertThat(messageCount(2600L)).isEqualTo(1);
         assertThat(linkCount(2600L)).isEqualTo(1);
-        assertThat(events.count.get()).isEqualTo(1);
+        assertThat(outboxCount()).isEqualTo(1);
     }
 
     @Test
@@ -520,7 +519,7 @@ class ChatMessageIdempotencyIntegrationTest {
             worker.consumeMessages();
             assertThat(messageCount(2700L)).isEqualTo(1);
             assertThat(linkCount(2700L)).isEqualTo(1);
-            assertThat(events.count.get()).isEqualTo(1);
+            assertThat(outboxCount()).isEqualTo(1);
             assertThat(pendingCount()).isEqualTo(1);
         } finally {
             acl("+xack");
@@ -540,7 +539,7 @@ class ChatMessageIdempotencyIntegrationTest {
         assertThat(pendingCount()).isZero();
         assertThat(messageCount(2700L)).isEqualTo(1);
         assertThat(linkCount(2700L)).isEqualTo(1);
-        assertThat(events.count.get()).isEqualTo(1);
+        assertThat(outboxCount()).isEqualTo(1);
     }
 
     @Test
@@ -561,7 +560,7 @@ class ChatMessageIdempotencyIntegrationTest {
         worker.reclaimPendingMessages();
         assertThat(pendingCount()).isZero();
         assertThat(redisTemplate.opsForStream().size(props.getDlqKey())).isEqualTo(1);
-        assertThat(events.count.get()).isEqualTo(1);
+        assertThat(outboxCount()).isEqualTo(1);
     }
 
     @Test
@@ -582,7 +581,7 @@ class ChatMessageIdempotencyIntegrationTest {
         try {
             failingWorker.consumeMessages();
             assertThat(messageCount(2900L)).isZero();
-            assertThat(events.count.get()).isZero();
+            assertThat(outboxCount()).isZero();
             assertThat(pendingCount()).isEqualTo(1);
             assertThat(redisTemplate.opsForStream().size(props.getRetryKey())).isZero();
         } finally {
@@ -591,7 +590,7 @@ class ChatMessageIdempotencyIntegrationTest {
         worker.reclaimPendingMessages();
         assertThat(pendingCount()).isZero();
         assertThat(messageCount(2900L)).isEqualTo(1);
-        assertThat(events.count.get()).isEqualTo(1);
+        assertThat(outboxCount()).isEqualTo(1);
     }
 
     @Test
@@ -611,11 +610,11 @@ class ChatMessageIdempotencyIntegrationTest {
         })).isInstanceOf(RuntimeException.class);
         assertThat(messageCount(3000L)).isZero();
         assertThat(linkCount(3000L)).isZero();
-        assertThat(events.count.get()).isZero();
+        assertThat(outboxCount()).isZero();
         saveImage(3000L);
         assertThat(messageCount(3000L)).isEqualTo(1);
         assertThat(linkCount(3000L)).isEqualTo(1);
-        assertThat(events.count.get()).isEqualTo(1);
+        assertThat(outboxCount()).isEqualTo(1);
     }
 
     @Test
@@ -627,7 +626,7 @@ class ChatMessageIdempotencyIntegrationTest {
         publish(3100L, "IMAGE");
         worker.consumeMessages();
         assertThat(linkCount(3100L)).isEqualTo(1);
-        assertThat(events.count.get()).isEqualTo(1);
+        assertThat(outboxCount()).isEqualTo(1);
         assertThat(redisTemplate.hasKey(props.getDlqKey())).isFalse();
     }
 
@@ -640,7 +639,7 @@ class ChatMessageIdempotencyIntegrationTest {
         worker.consumeMessages();
         assertThat(messageCount(3200L)).isZero();
         assertThat(linkCount(3200L)).isZero();
-        assertThat(events.count.get()).isZero();
+        assertThat(outboxCount()).isZero();
         assertThat(redisTemplate.opsForStream().size(props.getDlqKey())).isEqualTo(1);
         assertThat(pendingCount()).isZero();
     }
@@ -664,7 +663,7 @@ class ChatMessageIdempotencyIntegrationTest {
             assertThat(replay.images()).hasSize(1);
             assertThat(replay.images().getFirst().imageId()).isEqualTo(fixture.imageId());
         });
-        assertThat(events.count.get()).isEqualTo(1);
+        assertThat(outboxCount()).isEqualTo(1);
         assertThat(linkCount(3300L)).isEqualTo(1);
     }
 
@@ -678,7 +677,7 @@ class ChatMessageIdempotencyIntegrationTest {
         processConcurrently();
         assertThat(messageCount(3400L)).isEqualTo(1);
         assertThat(linkCount(3400L)).isEqualTo(1);
-        assertThat(events.count.get()).isEqualTo(1);
+        assertThat(outboxCount()).isEqualTo(1);
         assertThat(redisTemplate.opsForStream().size(props.getDlqKey())).isEqualTo(4);
         assertThat(redisTemplate.opsForStream().size(props.getRetryKey())).isZero();
         assertThat(pendingCount()).isZero();
@@ -693,14 +692,14 @@ class ChatMessageIdempotencyIntegrationTest {
         publish(body);
         worker.consumeMessages();
         assertThat(linkCount(3500L)).isEqualTo(1);
-        assertThat(events.count.get()).isEqualTo(1);
+        assertThat(outboxCount()).isEqualTo(1);
         assertThat(redisTemplate.opsForStream().size(props.getDlqKey())).isZero();
         body.put("content", "now has text");
         publish(body);
         worker.consumeMessages();
         assertThat(redisTemplate.opsForStream().size(props.getDlqKey())).isEqualTo(1);
         assertThat(jdbc.queryForObject("SELECT content FROM tbl_chat_message WHERE message_id=3500", String.class)).isNull();
-        assertThat(events.count.get()).isEqualTo(1);
+        assertThat(outboxCount()).isEqualTo(1);
     }
 
     @Test
@@ -716,7 +715,7 @@ class ChatMessageIdempotencyIntegrationTest {
             assertThat(messageCount(id)).isZero();
             assertThat(linkCount(id)).isZero();
         }
-        assertThat(events.count.get()).isZero();
+        assertThat(outboxCount()).isZero();
         assertThat(redisTemplate.opsForStream().size(props.getDlqKey())).isEqualTo(2);
         assertThat(pendingCount()).isZero();
     }
@@ -792,6 +791,10 @@ class ChatMessageIdempotencyIntegrationTest {
 
     private int linkCount(long id) {
         return jdbc.queryForObject("SELECT COUNT(*) FROM tbl_chat_message_image WHERE message_id=?", Integer.class, id);
+    }
+
+    private int outboxCount() {
+        return jdbc.queryForObject("SELECT COUNT(*) FROM tbl_chat_push_outbox", Integer.class);
     }
 
     private MemberJpaEntity member(String name) {

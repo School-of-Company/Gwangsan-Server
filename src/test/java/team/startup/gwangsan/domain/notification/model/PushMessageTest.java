@@ -35,6 +35,15 @@ class PushMessageTest {
     }
 
     @Test
+    @DisplayName("chatting() 은 messageId 를 collapseKey 로 설정한다")
+    void it_sets_collapse_key_for_chatting_message() {
+        PushMessage message = PushMessage.chatting(10L, 999L);
+
+        assertThat(message).isEqualTo(new PushMessage(
+                "시민화폐 광산", "새로운 메세지가 도착했습니다.", NotificationType.CHATTING, 10L, "999"));
+    }
+
+    @Test
     @DisplayName("reservation() 은 쉼표가 있는 기존 예약 제목을 쓴다")
     void it_uses_reservation_title() {
         assertThat(PushMessage.reservation(NotificationType.RESERVATION_CANCEL, 9L, "본문").title()).isEqualTo("시민화폐, 광산");

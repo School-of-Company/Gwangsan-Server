@@ -103,7 +103,7 @@ class SaveChatMessageServiceTest {
             SavedChatMessage saved = service.execute(command(BUYER, MessageType.TEXT, null));
 
             assertThat(saved).isEqualTo(new SavedChatMessage(100L, List.of(), CREATED, BUYER, false));
-            verify(pushPort).notifyNewMessage(SELLER, ROOM);
+            verify(pushPort).notifyNewMessage(100L, SELLER, ROOM);
             verify(messagePort, never()).linkImages(anyLong(), any());
             verify(roomPort, never()).saveHiddenState(any());
         }
@@ -170,7 +170,7 @@ class SaveChatMessageServiceTest {
             if (recipientHidden) {
                 verifyNoInteractions(pushPort);
             } else {
-                verify(pushPort).notifyNewMessage(recipient, ROOM);
+                verify(pushPort).notifyNewMessage(100L, recipient, ROOM);
             }
         }
     }
