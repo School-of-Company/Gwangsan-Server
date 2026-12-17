@@ -5,6 +5,8 @@ import lombok.AccessLevel;
 import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 import team.startup.gwangsan.domain.notification.model.ChatPushOutboxStatus;
 
 import java.time.LocalDateTime;
@@ -41,6 +43,7 @@ public class ChatPushOutboxJpaEntity {
     private Long roomId;
 
     @Enumerated(EnumType.STRING)
+    @JdbcTypeCode(SqlTypes.VARCHAR)
     @Column(name = "status", nullable = false, length = 16)
     private ChatPushOutboxStatus status;
 
