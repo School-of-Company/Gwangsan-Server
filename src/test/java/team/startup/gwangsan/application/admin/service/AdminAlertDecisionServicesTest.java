@@ -198,13 +198,14 @@ class AdminAlertDecisionServicesTest {
         }
 
         @Test
-        @DisplayName("it_탈퇴 이력이 있으면 그 광산을 복원한다")
+        @DisplayName("it_탈퇴 이력이 있으면 REJOIN_RESTORE 경로로 그 광산을 복원한다")
         void it_restores_withdrawn_gwangsan() {
             givenSignUp(OWN_PLACE, Optional.of(3200));
 
             service.execute(new AdminAlertCommand(PLACE_ADMIN, ALERT_ID));
 
-            verify(members).creditSignUpReward(20L, 3200);
+            verify(members).creditRejoinRestore(20L, 3200);
+            verify(members, never()).creditSignUpReward(anyLong(), anyInt());
         }
 
         @Test

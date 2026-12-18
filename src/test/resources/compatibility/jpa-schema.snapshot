@@ -56,6 +56,25 @@ table tbl_chat_message_image
   pk (id)
   fk (image_id) -> tbl_image
   fk (message_id) -> tbl_chat_message
+table tbl_chat_push_outbox
+  column attempt_count integer not-null
+  column created_at datetime(6) not-null
+  column last_error varchar(500) null
+  column lease_until datetime(6) null
+  column message_id bigint not-null
+  column next_retry_at datetime(6) null
+  column outbox_id bigint not-null identity
+  column recipient_id bigint not-null
+  column room_id bigint not-null
+  column sent_at datetime(6) null
+  column status varchar(16) not-null
+  column updated_at datetime(6) not-null
+  pk (outbox_id)
+  unique (message_id)
+  index idx_chat_push_outbox_cleanup_failed (status,updated_at)
+  index idx_chat_push_outbox_cleanup_sent (status,sent_at)
+  index idx_chat_push_outbox_lease (status,lease_until,outbox_id)
+  index idx_chat_push_outbox_pending (status,next_retry_at,outbox_id)
 table tbl_chat_room
   column buyer_id bigint null
   column created_at datetime(6) not-null
@@ -112,6 +131,10 @@ table tbl_gwangsan_ledger
   pk (ledger_id)
   unique (type,ref_id,member_id)
   index idx_ledger_member (member_id,ledger_id)
+table tbl_gwangsan_ledger_orphan_baseline
+  column member_id bigint not-null
+  column recorded_at datetime(6) not-null
+  pk (member_id)
 table tbl_head_place
   column head_id integer not-null identity
   column name varchar(255) not-null unique
@@ -309,11 +332,13 @@ mapped tbl_alert_receipt
 mapped tbl_app_version
 mapped tbl_chat_message
 mapped tbl_chat_message_image
+mapped tbl_chat_push_outbox
 mapped tbl_chat_room
 mapped tbl_dong
 mapped tbl_feedback
 mapped tbl_feedback_image
 mapped tbl_gwangsan_ledger
+mapped tbl_gwangsan_ledger_orphan_baseline
 mapped tbl_head_place
 mapped tbl_image
 mapped tbl_member

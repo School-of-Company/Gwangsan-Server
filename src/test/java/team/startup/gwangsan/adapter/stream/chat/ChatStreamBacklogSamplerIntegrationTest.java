@@ -72,6 +72,10 @@ class ChatStreamBacklogSamplerIntegrationTest {
             assertThat(gauge("gwangsan.stream.snapshot.timestamp.seconds", "rooms")).isNaN();
             assertThat(gauge("gwangsan.stream.snapshot.success", "rooms")).isZero();
             assertThat(gauge("gwangsan.stream.snapshot.complete", "rooms")).isZero();
+            assertThat(gauge("gwangsan.stream.unread", "partitions")).isNaN();
+            assertThat(gauge("gwangsan.stream.pending", "partitions")).isNaN();
+            assertThat(gauge("gwangsan.stream.snapshot.success", "partitions")).isZero();
+            assertThat(gauge("gwangsan.stream.snapshot.complete", "partitions")).isZero();
         }
     }
 
@@ -107,6 +111,33 @@ class ChatStreamBacklogSamplerIntegrationTest {
             assertThat(gauge("gwangsan.stream.unread", "retry")).isZero();
             assertThat(gauge("gwangsan.stream.pending", "retry")).isZero();
             assertThat(gauge("gwangsan.stream.snapshot.complete", "retry")).isEqualTo(1);
+            assertThat(gauge("gwangsan.stream.unread", "partitions")).isZero();
+            assertThat(gauge("gwangsan.stream.pending", "partitions")).isZero();
+            assertThat(gauge("gwangsan.stream.snapshot.complete", "partitions")).isEqualTo(1);
+        }
+
+        @Test
+        @DisplayName("it_고정 파티션 스트림의 unread·pending 을 partitions 그룹으로 독립 집계한다")
+        void it_aggregates_partitions_independently_from_rooms() {
+            add("chat:messages:0", 3);
+            add("chat:messages:5", 2);
+            group("chat:messages:0");
+            group("chat:messages:5");
+            deliver("chat:messages:0", 1);
+
+            add("chat:room:1:messages", 1);
+            group("chat:room:1:messages");
+
+            new ChatStreamBacklogSampler(redisTemplate, props, meters).sample();
+
+            assertThat(gauge("gwangsan.stream.unread", "partitions")).isEqualTo(4);
+            assertThat(gauge("gwangsan.stream.pending", "partitions")).isEqualTo(1);
+            assertThat(gauge("gwangsan.stream.snapshot.success", "partitions")).isEqualTo(1);
+            assertThat(gauge("gwangsan.stream.snapshot.complete", "partitions")).isEqualTo(1);
+
+            assertThat(gauge("gwangsan.stream.unread", "rooms")).isEqualTo(1);
+            assertThat(gauge("gwangsan.stream.pending", "rooms")).isZero();
+            assertThat(gauge("gwangsan.stream.snapshot.complete", "rooms")).isEqualTo(1);
         }
     }
 
@@ -174,8 +205,10 @@ class ChatStreamBacklogSamplerIntegrationTest {
                 broken.destroy();
             }
 
+            assertThat(gauge("gwangsan.stream.snapshot.success", "partitions")).isZero();
             assertThat(gauge("gwangsan.stream.snapshot.success", "rooms")).isZero();
             assertThat(gauge("gwangsan.stream.snapshot.success", "retry")).isZero();
+            assertThat(gauge("gwangsan.stream.unread", "partitions")).isNaN();
             assertThat(gauge("gwangsan.stream.unread", "rooms")).isNaN();
         }
     }

@@ -29,9 +29,6 @@ public interface MemberDetailJpaRepository extends JpaRepository<MemberDetailJpa
     @Query("UPDATE MemberDetail d SET d.gwangsan = d.gwangsan + :delta WHERE d.id = :memberId")
     int addGwangsan(@Param("memberId") Long memberId, @Param("delta") int delta);
 
-    @Query(value = "SELECT gwangsan FROM tbl_member_detail WHERE member_id = :memberId", nativeQuery = true)
-    Optional<Integer> findGwangsan(@Param("memberId") Long memberId);
-
     @Query(value = "SELECT gwangsan FROM tbl_member_detail WHERE member_id = :memberId FOR UPDATE", nativeQuery = true)
     Optional<Integer> findGwangsanForUpdate(@Param("memberId") Long memberId);
 

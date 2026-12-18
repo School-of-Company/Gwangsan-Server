@@ -23,6 +23,7 @@ import team.startup.gwangsan.application.chat.data.ChatRoomSummary;
 import team.startup.gwangsan.application.chat.data.LoadChatRoomMessagesCommand;
 import team.startup.gwangsan.application.chat.data.UpdatedChatMessage;
 import team.startup.gwangsan.application.chat.port.in.ChatRoomIdQuery;
+import team.startup.gwangsan.application.chat.port.in.ChatRoomIdsQuery;
 import team.startup.gwangsan.application.chat.port.in.ChatRoomListQuery;
 import team.startup.gwangsan.application.chat.port.in.CreateChatRoomUseCase;
 import team.startup.gwangsan.application.chat.port.in.DeleteChatMessageUseCase;
@@ -75,6 +76,7 @@ class ChatControllerStandaloneTest {
     private LoadChatRoomMessagesUseCase loadMessages;
     private ReadChatMessagesUseCase readMessages;
     private ChatRoomListQuery roomList;
+    private ChatRoomIdsQuery roomIds;
     private ChatRoomIdQuery roomId;
     private HideChatRoomUseCase hideRoom;
     private UpdateChatMessageUseCase updateMessage;
@@ -86,11 +88,12 @@ class ChatControllerStandaloneTest {
         loadMessages = mock(LoadChatRoomMessagesUseCase.class);
         readMessages = mock(ReadChatMessagesUseCase.class);
         roomList = mock(ChatRoomListQuery.class);
+        roomIds = mock(ChatRoomIdsQuery.class);
         roomId = mock(ChatRoomIdQuery.class);
         hideRoom = mock(HideChatRoomUseCase.class);
         updateMessage = mock(UpdateChatMessageUseCase.class);
         deleteMessage = mock(DeleteChatMessageUseCase.class);
-        ChatController controller = new ChatController(createChatRoom, loadMessages, readMessages, roomList, roomId,
+        ChatController controller = new ChatController(createChatRoom, loadMessages, readMessages, roomList, roomIds, roomId,
                 hideRoom, mock(ValidateChatSendableQuery.class), updateMessage, deleteMessage);
         mvc = MockMvcBuilders.standaloneSetup(controller)
                 .setCustomArgumentResolvers(FIXED_ACTOR)
@@ -222,6 +225,28 @@ class ChatControllerStandaloneTest {
                     .andExpect(jsonPath("$[0].product.productId").value(10))
                     .andExpect(jsonPath("$[0].product.isDeleted").value(true))
                     .andExpect(jsonPath("$[0].product.images").isEmpty());
+        }
+
+        @Test
+        void it_returns_participating_room_ids_as_number_array() throws Exception {
+            when(roomIds.query(ACTOR)).thenReturn(List.of(2L, 5L));
+
+            mvc.perform(get("/api/chat/rooms/ids"))
+                    .andExpect(status().isOk())
+                    .andExpect(content().json("[2,5]", true));
+
+            verify(roomIds).query(ACTOR);
+        }
+
+        @Test
+        void it_returns_empty_array_when_no_participating_rooms() throws Exception {
+            when(roomIds.query(ACTOR)).thenReturn(List.of());
+
+            mvc.perform(get("/api/chat/rooms/ids"))
+                    .andExpect(status().isOk())
+                    .andExpect(content().json("[]", true));
+
+            verify(roomIds).query(ACTOR);
         }
 
         @Test

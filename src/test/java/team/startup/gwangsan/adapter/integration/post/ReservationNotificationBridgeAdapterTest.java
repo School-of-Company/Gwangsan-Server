@@ -63,7 +63,7 @@ class ReservationNotificationBridgeAdapterTest {
         @DisplayName("실제 SendPushService 와 연결하면 최종 실패는 전파되고 토큰 없음(NO_TARGET)은 성공으로 끝난다")
         void it_keeps_contract_with_real_service() {
             ReservationNotificationBridgeAdapter failing = new ReservationNotificationBridgeAdapter(eventPublisher,
-                    new SendPushService(ids -> List.of("ExponentPushToken[a]"), (message, tokens) -> PushOutcome.FAILED));
+                    new SendPushService(ids -> List.of("ExponentPushToken[a]"), (message, tokens) -> PushOutcome.TRANSIENT_FAILED));
             ReservationNotificationBridgeAdapter noTarget = new ReservationNotificationBridgeAdapter(eventPublisher,
                     new SendPushService(ids -> List.of(), (message, tokens) -> PushOutcome.NO_TARGET));
 

@@ -80,6 +80,7 @@ public enum ErrorCode {
     HEAD_ADMIN_ROLE_CHANGE_FORBIDDEN(403, "본부 관리자의 역할은 변경할 수 없습니다."),
     ADMIN_PLACE_SELF_CHANGE_FORBIDDEN(403, "관리자는 자신의 지점을 직접 변경할 수 없습니다."),
     INVALID_MEMBER_LOCATION_UPDATE(400, "수정할 동 또는 지점을 하나 이상 입력해야 합니다."),
+    INVALID_GWANGSAN_ADJUSTMENT(400, "조정할 광산은 0일 수 없습니다."),
 
     // server
     INTERNAL_SERVER_ERROR(500, "예기치 못한 서버 에러가 발생했습니다."),

@@ -15,6 +15,7 @@ import team.startup.gwangsan.domain.admin.exception.HeadAdminRoleChangeForbidden
 import team.startup.gwangsan.domain.admin.exception.PlaceAdminLimitExceededException;
 import team.startup.gwangsan.domain.admin.exception.PlaceIdRequiredForPlaceAdminException;
 import team.startup.gwangsan.domain.admin.exception.RoleChangeForbiddenException;
+import team.startup.gwangsan.domain.admin.exception.InvalidGwangsanAdjustmentException;
 import team.startup.gwangsan.domain.admin.exception.InvalidMemberLocationUpdateException;
 import team.startup.gwangsan.domain.admin.model.AccountStatus;
 import team.startup.gwangsan.domain.auth.exception.DongNotFoundException;
@@ -69,6 +70,16 @@ class AdminMemberCommandServicesTest {
 
             assertThatThrownBy(() -> service.execute(new AdjustGwangsanCommand(PLACE_ADMIN, 5L, 100)))
                     .isInstanceOf(NotFoundMemberException.class);
+        }
+
+        @Test
+        @DisplayName("it_조정 금액이 0이거나 없으면 InvalidGwangsanAdjustmentException 을 던진다")
+        void it_rejects_zero_or_null_amount() {
+            assertThatThrownBy(() -> service.execute(new AdjustGwangsanCommand(PLACE_ADMIN, 5L, 0)))
+                    .isInstanceOf(InvalidGwangsanAdjustmentException.class);
+            assertThatThrownBy(() -> service.execute(new AdjustGwangsanCommand(PLACE_ADMIN, 5L, null)))
+                    .isInstanceOf(InvalidGwangsanAdjustmentException.class);
+            verifyNoInteractions(members, places);
         }
     }
 

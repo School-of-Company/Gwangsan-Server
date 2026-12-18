@@ -60,7 +60,7 @@ public class SaveChatMessageService implements SaveChatMessageUseCase {
             images = messagePort.linkImages(command.messageId(), command.imageIds());
         }
         if (!recipientHidden && command.messageType() != MessageType.SYSTEM) {
-            pushPort.notifyNewMessage(recipientId, command.roomId());
+            pushPort.notifyNewMessage(command.messageId(), recipientId, command.roomId());
         }
         return new SavedChatMessage(command.messageId(), images, command.createdAt(), senderId, false);
     }

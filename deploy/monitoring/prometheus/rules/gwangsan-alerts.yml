@@ -163,3 +163,21 @@ groups:
           summary: "[광산][장애] Redis 상태 확인 실패"
           description: "exporter가 Redis에 2분 이상 접속하지 못했습니다."
           dashboard: /d/gwangsan-data
+
+      - alert: 원장대사위반
+        expr: max by (environment, rule) (gwangsan_ledger_violations) > 0
+        for: 0m
+        labels: {severity: 장애, source: aws, runbook: ledger-reconcile-violation}
+        annotations:
+          summary: "[광산][장애] 광산 원장 대사 위반 ({{ $labels.rule }})"
+          description: "원장 대사 규칙 {{ $labels.rule }}에서 {{ $value }}건의 위반이 감지되었습니다. API 로그([LEDGER-MISMATCH]/[LEDGER-VIOLATION])를 확인하세요."
+          dashboard: /d/gwangsan-data
+
+      - alert: 원장대사미실행
+        expr: time() - max by (environment) (gwangsan_ledger_reconcile_timestamp_seconds) > 90000
+        for: 5m
+        labels: {severity: 주의, source: aws, runbook: ledger-reconcile-stale}
+        annotations:
+          summary: "[광산][주의] 광산 원장 대사 25시간 미실행"
+          description: "마지막 원장 대사 성공이 {{ $value | humanizeDuration }} 전입니다. 스케줄러 동작과 API 오류 로그를 확인하세요."
+          dashboard: /d/gwangsan-data

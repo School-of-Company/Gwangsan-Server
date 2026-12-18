@@ -185,6 +185,29 @@ class ChatRoomServicesTest {
     }
 
     @Nested
+    @DisplayName("ChatRoomIdsService 는")
+    class Describe_room_ids {
+
+        @Test
+        @DisplayName("it_인증 회원 ID 로 활성·미숨김 방 ID 목록만 조회한다")
+        void it_returns_visible_room_ids() {
+            when(roomListPort.findVisibleRoomIds(ME)).thenReturn(List.of(1L, 3L));
+
+            assertThat(new ChatRoomIdsService(roomListPort).query(ACTOR)).containsExactly(1L, 3L);
+            verify(roomListPort).findVisibleRoomIds(ME);
+            verifyNoInteractions(productPort);
+        }
+
+        @Test
+        @DisplayName("it_참여 중인 방이 없으면 빈 목록을 돌려준다")
+        void it_returns_empty_when_no_rooms() {
+            when(roomListPort.findVisibleRoomIds(ME)).thenReturn(List.of());
+
+            assertThat(new ChatRoomIdsService(roomListPort).query(ACTOR)).isEmpty();
+        }
+    }
+
+    @Nested
     @DisplayName("ChatRoomIdService·ReadChatMessagesService 는")
     class Describe_simple {
 
