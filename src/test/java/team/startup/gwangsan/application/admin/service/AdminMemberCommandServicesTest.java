@@ -361,5 +361,75 @@ class AdminMemberCommandServicesTest {
                     .isInstanceOf(DongNotFoundException.class);
             verify(members, never()).changeLocation(anyLong(), any(), any());
         }
+
+        @Test
+        @DisplayName("it_코디네이터를 정원이 찬 다른 지점으로 옮기면 409 예외를 던진다")
+        void it_rejects_moving_place_admin_when_target_place_limit_exceeded() {
+            givenAdmins(members, places);
+            givenMemberPlace(members, 5L, OWN_PLACE);
+            when(places.requirePlace(2)).thenReturn(2);
+            when(members.isPlaceAdmin(5L)).thenReturn(true);
+            when(members.countPlaceAdminsExcludingMember(2, 5L)).thenReturn(2L);
+
+            assertThatThrownBy(() -> service.execute(new UpdateMemberLocationCommand(HEAD_ADMIN, 5L, null, 2)))
+                    .isInstanceOf(PlaceAdminLimitExceededException.class);
+            verify(members, never()).changeLocation(anyLong(), any(), any());
+        }
+
+        @Test
+        @DisplayName("it_코디네이터가 1명인 다른 지점으로 코디네이터 이동은 허용한다")
+        void it_allows_moving_place_admin_when_target_place_has_one_place_admin() {
+            givenAdmins(members, places);
+            givenMemberPlace(members, 5L, OWN_PLACE);
+            when(places.requirePlace(2)).thenReturn(2);
+            when(members.isPlaceAdmin(5L)).thenReturn(true);
+            when(members.countPlaceAdminsExcludingMember(2, 5L)).thenReturn(1L);
+
+            service.execute(new UpdateMemberLocationCommand(HEAD_ADMIN, 5L, null, 2));
+
+            verify(members).changeLocation(5L, null, 2);
+        }
+
+        @Test
+        @DisplayName("it_일반 회원은 새 지점 코디네이터 정원과 무관하게 이동한다")
+        void it_moves_regular_member_regardless_of_place_admin_limit() {
+            givenAdmins(members, places);
+            givenMemberPlace(members, 5L, OWN_PLACE);
+            when(places.requirePlace(2)).thenReturn(2);
+            when(members.isPlaceAdmin(5L)).thenReturn(false);
+
+            service.execute(new UpdateMemberLocationCommand(HEAD_ADMIN, 5L, null, 2));
+
+            verify(members, never()).countPlaceAdminsExcludingMember(any(), anyLong());
+            verify(members).changeLocation(5L, null, 2);
+        }
+
+        @Test
+        @DisplayName("it_코디네이터의 지점을 현재 지점과 같게 지정하면 정원 검사 없이 수정한다")
+        void it_skips_place_admin_limit_check_when_updating_same_place() {
+            givenAdmins(members, places);
+            givenMemberPlace(members, 5L, OWN_PLACE);
+            when(places.requirePlace(OWN_PLACE)).thenReturn(OWN_PLACE);
+            when(members.isPlaceAdmin(5L)).thenReturn(true);
+
+            service.execute(new UpdateMemberLocationCommand(HEAD_ADMIN, 5L, null, OWN_PLACE));
+
+            verify(members, never()).countPlaceAdminsExcludingMember(any(), anyLong());
+            verify(members).changeLocation(5L, null, OWN_PLACE);
+        }
+
+        @Test
+        @DisplayName("it_코디네이터의 동만 수정하면 정원 검사 없이 동만 수정한다")
+        void it_updates_dong_only_for_place_admin_without_limit_check() {
+            givenAdmins(members, places);
+            givenMemberPlace(members, 5L, OWN_PLACE);
+            when(places.requireDongIdByName("수완동")).thenReturn(11);
+            when(members.isPlaceAdmin(5L)).thenReturn(true);
+
+            service.execute(new UpdateMemberLocationCommand(HEAD_ADMIN, 5L, "수완동", null));
+
+            verify(members, never()).countPlaceAdminsExcludingMember(any(), anyLong());
+            verify(members).changeLocation(5L, 11, null);
+        }
     }
 }

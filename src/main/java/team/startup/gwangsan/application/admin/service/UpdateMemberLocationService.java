@@ -9,6 +9,7 @@ import team.startup.gwangsan.application.admin.port.out.AdminMemberPort;
 import team.startup.gwangsan.application.admin.port.out.AdminPlacePort;
 import team.startup.gwangsan.domain.admin.exception.InvalidMemberLocationUpdateException;
 import team.startup.gwangsan.domain.admin.policy.AdminPlaceScope;
+import team.startup.gwangsan.domain.admin.policy.PlaceAdminPolicy;
 
 @Service
 @RequiredArgsConstructor
@@ -31,11 +32,16 @@ public class UpdateMemberLocationService implements UpdateMemberLocationUseCase 
 
         AdminPlaceScope scope = adminScopeResolver.resolve(command.actor());
         adminMemberPort.requireMember(command.memberId());
-        scope.validate(adminMemberPort.loadPlace(command.memberId()).placeId());
+        Integer currentPlaceId = adminMemberPort.loadPlace(command.memberId()).placeId();
+        scope.validate(currentPlaceId);
 
         if (newPlaceId != null) {
             adminPlacePort.requirePlace(newPlaceId);
             scope.validate(newPlaceId);
+            if (!newPlaceId.equals(currentPlaceId) && adminMemberPort.isPlaceAdmin(command.memberId())) {
+                PlaceAdminPolicy.validateCapacity(
+                        adminMemberPort.countPlaceAdminsExcludingMember(newPlaceId, command.memberId()));
+            }
         }
         Integer newDongId = dongName != null ? adminPlacePort.requireDongIdByName(dongName) : null;
 
