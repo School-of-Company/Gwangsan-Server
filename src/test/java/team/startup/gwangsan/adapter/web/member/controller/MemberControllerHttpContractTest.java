@@ -4,19 +4,24 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import team.startup.gwangsan.application.member.data.MemberProfile;
 import team.startup.gwangsan.application.member.data.MyInfoResult;
+import team.startup.gwangsan.application.member.data.UpdateMyDongCommand;
 import team.startup.gwangsan.application.member.data.UpdateMyInfoCommand;
 import team.startup.gwangsan.application.member.data.UpdateMyPlaceCommand;
 import team.startup.gwangsan.application.member.data.UserInfoResult;
 import team.startup.gwangsan.application.member.port.in.FindAllUserInfoQuery;
 import team.startup.gwangsan.application.member.port.in.FindMyInfoQuery;
 import team.startup.gwangsan.application.member.port.in.FindUserInfoQuery;
+import team.startup.gwangsan.application.member.port.in.UpdateMyDongUseCase;
 import team.startup.gwangsan.application.member.port.in.UpdateMyInfoUseCase;
 import team.startup.gwangsan.application.member.port.in.UpdateMyPlaceUseCase;
+import team.startup.gwangsan.domain.auth.exception.DongNotFoundException;
 import team.startup.gwangsan.domain.auth.exception.PlaceNotFoundException;
 import team.startup.gwangsan.domain.common.ActorContext;
 import team.startup.gwangsan.domain.member.exception.DuplicateMemberNicknameException;
@@ -45,6 +50,7 @@ class MemberControllerHttpContractTest {
     private FindMyInfoQuery findMyInfo;
     private UpdateMyInfoUseCase updateMyInfo;
     private UpdateMyPlaceUseCase updateMyPlace;
+    private UpdateMyDongUseCase updateMyDong;
     private FindUserInfoQuery findUserInfo;
     private FindAllUserInfoQuery findAllUserInfo;
     private WithdrawMemberUseCase withdrawal;
@@ -54,11 +60,12 @@ class MemberControllerHttpContractTest {
         findMyInfo = mock(FindMyInfoQuery.class);
         updateMyInfo = mock(UpdateMyInfoUseCase.class);
         updateMyPlace = mock(UpdateMyPlaceUseCase.class);
+        updateMyDong = mock(UpdateMyDongUseCase.class);
         findUserInfo = mock(FindUserInfoQuery.class);
         findAllUserInfo = mock(FindAllUserInfoQuery.class);
         withdrawal = mock(WithdrawMemberUseCase.class);
         mvc = MockMvcBuilders.standaloneSetup(new MemberController(findMyInfo, updateMyInfo, updateMyPlace,
-                        findUserInfo, findAllUserInfo, withdrawal))
+                        updateMyDong, findUserInfo, findAllUserInfo, withdrawal))
                 .setCustomArgumentResolvers(new FixedActorResolver(ACTOR))
                 .setControllerAdvice(new GlobalExceptionHandler())
                 .build();
@@ -138,6 +145,45 @@ class MemberControllerHttpContractTest {
     }
 
     @Nested
+    @DisplayName("PATCH /api/member/dong 는")
+    class Describe_update_dong {
+
+        @Test
+        @DisplayName("it_인증 실행자와 동 이름으로 command 를 만들고 빈 200 을 반환한다")
+        void it_updates_dong_with_actor() throws Exception {
+            mvc.perform(patch("/api/member/dong").contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"dongName\":\"수완동\"}"))
+                    .andExpect(status().isOk())
+                    .andExpect(content().string(""));
+
+            verify(updateMyDong).execute(new UpdateMyDongCommand(ACTOR, "수완동"));
+        }
+
+        @ParameterizedTest
+        @ValueSource(strings = {"{\"dongName\":\"\"}", "{\"dongName\":\"   \"}", "{}"})
+        @DisplayName("it_동 이름이 비어 있거나 공백이면 400 오류 본문으로 응답한다")
+        void it_rejects_blank_dong_name(String body) throws Exception {
+            mvc.perform(patch("/api/member/dong").contentType(MediaType.APPLICATION_JSON)
+                            .content(body))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(content().json("{\"status\":400,\"message\":\"잘못된 요청입니다.\"}", true));
+
+            verifyNoInteractions(updateMyDong);
+        }
+
+        @Test
+        @DisplayName("it_존재하지 않는 동은 기존 404 오류 본문으로 응답한다")
+        void it_maps_dong_not_found() throws Exception {
+            doThrow(new DongNotFoundException()).when(updateMyDong).execute(any());
+
+            mvc.perform(patch("/api/member/dong").contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"dongName\":\"없는동\"}"))
+                    .andExpect(status().isNotFound())
+                    .andExpect(content().json("{\"status\":404,\"message\":\"동이 존재하지 않습니다.\"}", true));
+        }
+    }
+
+    @Nested
     @DisplayName("회원 조회는")
     class Describe_queries {
 
@@ -163,7 +209,7 @@ class MemberControllerHttpContractTest {
             when(findUserInfo.query(2L)).thenReturn(new UserInfoResult(2L, "테스터이", "수완지점", 3, 500, "설명",
                     List.of("Spring"), "이름", "01012345678", MemberRole.ROLE_USER, MemberStatus.ACTIVE, JOINED_AT));
             MockMvc userMvc = MockMvcBuilders.standaloneSetup(new MemberController(findMyInfo, updateMyInfo,
-                            updateMyPlace, findUserInfo, findAllUserInfo, withdrawal))
+                            updateMyPlace, updateMyDong, findUserInfo, findAllUserInfo, withdrawal))
                     .setCustomArgumentResolvers(new FixedActorResolver(new ActorContext(3L, ActorContext.Role.ROLE_USER)))
                     .build();
 
