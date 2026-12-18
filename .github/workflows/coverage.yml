@@ -56,7 +56,7 @@ jobs:
         run: ./gradlew test
 
       - name: Download base coverage
-        uses: dawidd6/action-download-artifact@v3
+        uses: dawidd6/action-download-artifact@v6
         with:
           workflow: ci.yml
           branch: ${{ steps.meta.outputs.base_ref }}
