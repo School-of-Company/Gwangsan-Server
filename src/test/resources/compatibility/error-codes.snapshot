@@ -1,3 +1,4 @@
+ADMIN_PLACE_SELF_CHANGE_FORBIDDEN	403	관리자는 자신의 지점을 직접 변경할 수 없습니다.
 ALREADY_BLOCKED	409	이미 차단한 사용자입니다.
 ALREADY_REGISTERED_PHONE_NUMBER	400	이미 가입된 전화번호입니다.
 ALREADY_REPORTED	409	이미 신고한 대상입니다.
@@ -24,6 +25,8 @@ EXPIRED_TOKEN	401	토큰이 만료되었습니다.
 FORBIDDEN	403	탈퇴한 회원이거나 접근이 제한된 계정입니다.
 FORBIDDEN_FEEDBACK	403	해당 문의에 접근할 권한이 없습니다.
 FORBIDDEN_PRODUCT	403	해당 게시글에 접근할 권한이 없습니다.
+HEAD_ADMIN_ROLE_ASSIGNMENT_FORBIDDEN	403	본부 관리자 역할은 부여할 수 없습니다.
+HEAD_ADMIN_ROLE_CHANGE_FORBIDDEN	403	본부 관리자의 역할은 변경할 수 없습니다.
 IMAGE_DELETE_FAILED	500	이미지 삭제에 실패했습니다.
 IMAGE_NOT_FOUND	404	해당 이미지를 찾을 수 없습니다.
 IMAGE_UPLOAD_FAILED	500	이미지 업로드에 실패했습니다.
@@ -72,6 +75,8 @@ NOT_TRADE_COMPLETE_REQUESTER	403	거래 완료 요청자가 아닙니다.
 NOT_TRADE_PARTICIPANT	403	거래 당사자만 리뷰를 작성할 수 있습니다.
 OBJECT_REQUIRED_IMAGE	400	해당 게시글은 이미지가 필수입니다.
 PENDING_APPROVAL	403	승인 대기 중인 계정입니다. 관리자 승인 후 이용 가능합니다.
+PLACE_ADMIN_LIMIT_EXCEEDED	409	지점 관리자는 지점당 최대 2명까지 지정할 수 있습니다.
+PLACE_ID_REQUIRED_FOR_PLACE_ADMIN	400	지점 관리자 지정 시 지점 ID는 필수입니다.
 PLACE_MISMATCH	403	게시글과 회원의 지역이 일치하지 않습니다.
 PLACE_NOT_FOUND	404	장소가 존재하지 않습니다.
 PRODUCT_ALREADY_RESERVATION	400	이미 예약된 상품입니다.
@@ -79,6 +84,7 @@ PRODUCT_NOT_ONGOING	400	진행 중인 상품만 예약할 수 있습니다.
 PRODUCT_NOT_RESERVATION	400	예약되지 않은 상품입니다.
 RESERVATION_PARTICIPANT_ONLY	403	예약자 또는 상품 등록자만 예약을 취소할 수 있습니다.
 RESERVED_PRODUCT_DELETION	409	예약 중인 게시글은 삭제할 수 없습니다. 예약을 취소한 후 다시 시도해 주세요.
+ROLE_CHANGE_FORBIDDEN	403	본부 관리자만 역할을 변경할 수 있습니다.
 SELF_BLOCK_NOT_ALLOWED	403	본인을 차단할 수 없습니다.
 SELF_REPORT_NOT_ALLOWED	403	본인의 게시물은 신고할 수 없습니다.
 SELLER_NOT_TRADE_COMPLETED	400	아직 판매자가 거래 완료를 하지 않았습니다.

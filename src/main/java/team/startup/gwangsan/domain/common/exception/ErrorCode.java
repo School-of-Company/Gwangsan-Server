@@ -73,6 +73,12 @@ public enum ErrorCode {
     // admin
     NOT_FOUND_ALERT_TYPE(404, "존재하지 않는 Alert Type 입니다."),
     NOT_FOUND_ADMIN_ALERT(404, "존재하지 않는 어드민 알림입니다."),
+    ROLE_CHANGE_FORBIDDEN(403, "본부 관리자만 역할을 변경할 수 있습니다."),
+    HEAD_ADMIN_ROLE_ASSIGNMENT_FORBIDDEN(403, "본부 관리자 역할은 부여할 수 없습니다."),
+    PLACE_ID_REQUIRED_FOR_PLACE_ADMIN(400, "지점 관리자 지정 시 지점 ID는 필수입니다."),
+    PLACE_ADMIN_LIMIT_EXCEEDED(409, "지점 관리자는 지점당 최대 2명까지 지정할 수 있습니다."),
+    HEAD_ADMIN_ROLE_CHANGE_FORBIDDEN(403, "본부 관리자의 역할은 변경할 수 없습니다."),
+    ADMIN_PLACE_SELF_CHANGE_FORBIDDEN(403, "관리자는 자신의 지점을 직접 변경할 수 없습니다."),
     INVALID_MEMBER_LOCATION_UPDATE(400, "수정할 동 또는 지점을 하나 이상 입력해야 합니다."),
     INVALID_GWANGSAN_ADJUSTMENT(400, "조정할 광산은 0일 수 없습니다."),
 

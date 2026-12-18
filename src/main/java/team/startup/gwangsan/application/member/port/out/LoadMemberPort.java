@@ -3,6 +3,7 @@ package team.startup.gwangsan.application.member.port.out;
 import team.startup.gwangsan.application.member.data.MemberSummary;
 import team.startup.gwangsan.domain.member.model.Member;
 import team.startup.gwangsan.domain.member.model.MemberDetail;
+import team.startup.gwangsan.domain.member.model.MemberRole;
 
 import java.util.Collection;
 import java.util.List;
@@ -30,4 +31,6 @@ public interface LoadMemberPort {
     List<MemberSummary> findSummaries(Collection<Long> memberIds);
 
     List<Long> findMemberIdsInPlace(Integer placeId);
+
+    long countByPlaceAndRoleExcludingMember(Integer placeId, MemberRole role, Long excludeMemberId);
 }

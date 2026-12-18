@@ -10,6 +10,11 @@ import team.startup.gwangsan.application.admin.data.UpdateMemberStatusCommand;
 import team.startup.gwangsan.application.admin.port.out.AdminMemberPort;
 import team.startup.gwangsan.application.admin.port.out.AdminPlacePort;
 import team.startup.gwangsan.domain.admin.exception.AdminPlaceMismatchException;
+import team.startup.gwangsan.domain.admin.exception.HeadAdminRoleAssignmentForbiddenException;
+import team.startup.gwangsan.domain.admin.exception.HeadAdminRoleChangeForbiddenException;
+import team.startup.gwangsan.domain.admin.exception.PlaceAdminLimitExceededException;
+import team.startup.gwangsan.domain.admin.exception.PlaceIdRequiredForPlaceAdminException;
+import team.startup.gwangsan.domain.admin.exception.RoleChangeForbiddenException;
 import team.startup.gwangsan.domain.admin.exception.InvalidGwangsanAdjustmentException;
 import team.startup.gwangsan.domain.admin.exception.InvalidMemberLocationUpdateException;
 import team.startup.gwangsan.domain.admin.model.AccountStatus;
@@ -109,12 +114,103 @@ class AdminMemberCommandServicesTest {
         }
 
         @Test
-        @DisplayName("it_다른 지점 회원이면 변경하지 않는다")
+        @DisplayName("it_코디네이터가 역할을 변경하려 하면 403 예외를 던진다")
+        void it_rejects_role_change_by_place_admin() {
+            givenAdmins(members, places);
+            givenMemberPlace(members, 5L, OWN_PLACE);
+
+            assertThatThrownBy(() -> service.execute(new UpdateMemberRoleCommand(PLACE_ADMIN, 5L, ActorContext.Role.ROLE_HEAD_ADMIN, OWN_PLACE)))
+                    .isInstanceOf(RoleChangeForbiddenException.class);
+            verifyNoInteractions(members);
+        }
+
+        @Test
+        @DisplayName("it_사무국이 다른 회원을 사무국으로 지정하려 하면 403 예외를 던진다")
+        void it_rejects_assigning_head_admin_role() {
+            givenAdmins(members, places);
+            givenMemberPlace(members, 5L, OWN_PLACE);
+
+            assertThatThrownBy(() -> service.execute(new UpdateMemberRoleCommand(HEAD_ADMIN, 5L, ActorContext.Role.ROLE_HEAD_ADMIN, OWN_PLACE)))
+                    .isInstanceOf(HeadAdminRoleAssignmentForbiddenException.class);
+            verifyNoInteractions(members);
+        }
+
+        @Test
+        @DisplayName("it_대상 회원이 이미 사무국이면 강등하지 않고 403 예외를 던진다")
+        void it_rejects_changing_head_admin_role() {
+            givenAdmins(members, places);
+            givenMemberPlace(members, 5L, OWN_PLACE);
+            when(members.isHeadAdmin(5L)).thenReturn(true);
+
+            assertThatThrownBy(() -> service.execute(new UpdateMemberRoleCommand(HEAD_ADMIN, 5L, ActorContext.Role.ROLE_USER, null)))
+                    .isInstanceOf(HeadAdminRoleChangeForbiddenException.class);
+            verify(members, never()).changeRole(anyLong(), any(), any());
+        }
+
+        @Test
+        @DisplayName("it_사무국이 자기 자신을 강등하려 하면 403 예외를 던진다")
+        void it_rejects_self_demotion() {
+            givenAdmins(members, places);
+            when(members.isHeadAdmin(HEAD_ADMIN.memberId())).thenReturn(true);
+
+            assertThatThrownBy(() -> service.execute(new UpdateMemberRoleCommand(HEAD_ADMIN, HEAD_ADMIN.memberId(), ActorContext.Role.ROLE_PLACE_ADMIN, OWN_PLACE)))
+                    .isInstanceOf(HeadAdminRoleChangeForbiddenException.class);
+            verify(members, never()).changeRole(anyLong(), any(), any());
+        }
+
+        @Test
+        @DisplayName("it_코디네이터로 지정할 때 placeId 가 없으면 400 예외를 던진다")
+        void it_rejects_place_admin_without_place_id() {
+            givenAdmins(members, places);
+            givenMemberPlace(members, 5L, OWN_PLACE);
+
+            assertThatThrownBy(() -> service.execute(new UpdateMemberRoleCommand(HEAD_ADMIN, 5L, ActorContext.Role.ROLE_PLACE_ADMIN, null)))
+                    .isInstanceOf(PlaceIdRequiredForPlaceAdminException.class);
+            verifyNoInteractions(members);
+        }
+
+        @Test
+        @DisplayName("it_사무국이 본부 밖 지점으로 지정하려 하면 403 예외를 던진다")
+        void it_rejects_new_place_outside_head_scope() {
+            givenAdmins(members, places);
+            givenMemberPlace(members, 5L, OWN_PLACE);
+
+            assertThatThrownBy(() -> service.execute(new UpdateMemberRoleCommand(HEAD_ADMIN, 5L, ActorContext.Role.ROLE_PLACE_ADMIN, OTHER_PLACE)))
+                    .isInstanceOf(AdminPlaceMismatchException.class);
+            verify(members, never()).changeRole(anyLong(), any(), any());
+        }
+
+        @Test
+        @DisplayName("it_지점에 코디네이터가 이미 2명이면 추가 지정 시 409 예외를 던진다")
+        void it_rejects_when_place_admin_limit_exceeded() {
+            givenAdmins(members, places);
+            givenMemberPlace(members, 5L, 2);
+            when(members.countPlaceAdminsExcludingMember(2, 5L)).thenReturn(2L);
+
+            assertThatThrownBy(() -> service.execute(new UpdateMemberRoleCommand(HEAD_ADMIN, 5L, ActorContext.Role.ROLE_PLACE_ADMIN, 2)))
+                    .isInstanceOf(PlaceAdminLimitExceededException.class);
+            verify(members, never()).changeRole(anyLong(), any(), any());
+        }
+
+        @Test
+        @DisplayName("it_지점에 코디네이터가 1명이면 두 번째 코디네이터 지정을 허용한다")
+        void it_allows_second_place_admin_in_same_place() {
+            givenAdmins(members, places);
+            givenMemberPlace(members, 5L, 2);
+            when(members.countPlaceAdminsExcludingMember(2, 5L)).thenReturn(1L);
+
+            service.execute(new UpdateMemberRoleCommand(HEAD_ADMIN, 5L, ActorContext.Role.ROLE_PLACE_ADMIN, 2));
+
+            verify(members).changeRole(5L, ActorContext.Role.ROLE_PLACE_ADMIN, 2);
+        }
+
+        @Test
+        @DisplayName("it_본부 밖 지점 회원이면 변경하지 않는다")
         void it_rejects_other_place() {
             givenAdmins(members, places);
             givenMemberPlace(members, 5L, OTHER_PLACE);
 
-            assertThatThrownBy(() -> service.execute(new UpdateMemberRoleCommand(PLACE_ADMIN, 5L, ActorContext.Role.ROLE_USER, null)))
+            assertThatThrownBy(() -> service.execute(new UpdateMemberRoleCommand(HEAD_ADMIN, 5L, ActorContext.Role.ROLE_USER, null)))
                     .isInstanceOf(AdminPlaceMismatchException.class);
             verify(members, never()).changeRole(anyLong(), any(), any());
         }

@@ -64,6 +64,13 @@ public class AdminMemberBridge implements AdminMemberPort {
     }
 
     @Override
+    public boolean isHeadAdmin(Long memberId) {
+        return memberAccountQuery.findById(memberId)
+                .filter(account -> account.role() == MemberRole.ROLE_HEAD_ADMIN)
+                .isPresent();
+    }
+
+    @Override
     public boolean isPendingMember(Long memberId) {
         return memberAccountQuery.findById(memberId)
                 .filter(account -> account.status() == MemberStatus.PENDING)
@@ -91,6 +98,11 @@ public class AdminMemberBridge implements AdminMemberPort {
             placeQuery.findById(placeId).orElseThrow(PlaceNotFoundException::new);
         }
         manageMemberUseCase.changeRole(memberId, MemberRole.valueOf(role.name()), placeId);
+    }
+
+    @Override
+    public long countPlaceAdminsExcludingMember(Integer placeId, Long excludeMemberId) {
+        return memberSummaryQuery.countByPlaceAndRoleExcludingMember(placeId, MemberRole.ROLE_PLACE_ADMIN, excludeMemberId);
     }
 
     @Override
