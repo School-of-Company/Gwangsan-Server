@@ -28,8 +28,13 @@ public class MemberWithdrawalPersistenceAdapter implements MemberWithdrawalPort 
     @Override
     public WithdrawalTarget loadTarget(Long memberId) {
         MemberJpaEntity member = memberRepository.findById(memberId).orElseThrow(NotFoundMemberException::new);
-        MemberDetailJpaEntity detail = memberDetailRepository.findByMember(member).orElseThrow(NotFoundMemberDetailException::new);
-        return new WithdrawalTarget(member.getPhoneNumber(), detail.getGwangsan());
+        memberDetailRepository.findByMember(member).orElseThrow(NotFoundMemberDetailException::new);
+        return new WithdrawalTarget(member.getPhoneNumber());
+    }
+
+    @Override
+    public int lockBalance(Long memberId) {
+        return memberDetailRepository.findGwangsanForUpdate(memberId).orElseThrow(NotFoundMemberDetailException::new);
     }
 
     @Override

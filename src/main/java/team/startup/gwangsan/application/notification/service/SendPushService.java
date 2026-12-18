@@ -22,7 +22,7 @@ public class SendPushService implements SendPushUseCase {
     public PushOutcome send(SendPushCommand command) {
         PushMessage message = command.message();
         PushOutcome outcome = pushSenderPort.send(message, loadPushTokensPort.loadTokens(command.recipientMemberIds()));
-        if (outcome == PushOutcome.FAILED && message.type() != null && message.type().requiresDeliveryConfirmation()) {
+        if (outcome.isFailed() && message.type() != null && message.type().requiresDeliveryConfirmation()) {
             throw new PushDeliveryFailedException(message.type(), message.sourceId());
         }
         return outcome;

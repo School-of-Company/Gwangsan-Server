@@ -7,6 +7,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import team.startup.gwangsan.adapter.web.admin.dto.request.AdjustGwangsanRequest;
 import team.startup.gwangsan.adapter.web.admin.dto.request.AdminSignInRequest;
+import team.startup.gwangsan.adapter.web.admin.dto.request.UpdateMemberLocationRequest;
 import team.startup.gwangsan.adapter.web.admin.dto.request.UpdateMemberRoleRequest;
 import team.startup.gwangsan.adapter.web.admin.dto.request.UpdateMemberStatusRequest;
 import team.startup.gwangsan.adapter.web.admin.dto.response.GetAdminAlertResponse;
@@ -31,6 +32,7 @@ public class AdminController {
     private final DeleteAdminAlertUseCase deleteAdminAlertUseCase;
     private final ApproveTradeCancelUseCase approveTradeCancelUseCase;
     private final AdjustGwangsanUseCase adjustGwangsanUseCase;
+    private final UpdateMemberLocationUseCase updateMemberLocationUseCase;
 
     @GetMapping("/alert")
     public ResponseEntity<GetAdminAlertResponse> getAdminAlert(
@@ -50,6 +52,17 @@ public class AdminController {
     ) {
         updateMemberRoleUseCase.execute(new UpdateMemberRoleCommand(actor, memberId,
                 ActorContext.Role.valueOf(request.role().name()), request.placeId()));
+        return ResponseEntity.status(HttpStatus.NO_CONTENT).build();
+    }
+
+    @PatchMapping("/member/{member_id}/location")
+    public ResponseEntity<Void> updateMemberLocation(
+            ActorContext actor,
+            @PathVariable("member_id") Long memberId,
+            @RequestBody @Valid UpdateMemberLocationRequest request
+    ) {
+        updateMemberLocationUseCase.execute(new UpdateMemberLocationCommand(
+                actor, memberId, request.dongName(), request.placeId()));
         return ResponseEntity.status(HttpStatus.NO_CONTENT).build();
     }
 

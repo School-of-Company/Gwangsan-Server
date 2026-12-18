@@ -38,8 +38,9 @@ public class TradeCancelApplier {
         tradeCancel.approve();
 
         long productId = tradeComplete.productId();
-        int gwangsan = tradeProductPort.find(productId).gwangsan();
-        tradeMemberPort.transfer(tradeComplete.sellerId(), tradeComplete.buyerId(), gwangsan);
+        int gwangsan = tradeMemberPort.findCompletedTradeAmount(tradeComplete.id(), tradeComplete.sellerId())
+                .orElseGet(() -> tradeProductPort.find(productId).gwangsan());
+        tradeMemberPort.transferForCancel(tradeComplete.sellerId(), tradeComplete.buyerId(), gwangsan, tradeCancel.id());
 
         tradeCancelPort.update(tradeCancel);
         tradeComplete.rollBack();

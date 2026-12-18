@@ -74,17 +74,24 @@ public class ExpoPushAdapter implements PushSenderPort {
         }
 
         Map<String, String> data = buildData(message.type(), message.sourceId());
-        boolean failed = false;
+        boolean transientFailed = false;
+        boolean permanentFailed = false;
         for (int i = 0; i < expoTokens.size(); i += CHUNK_SIZE) {
             List<String> chunk = expoTokens.subList(i, Math.min(i + CHUNK_SIZE, expoTokens.size()));
-            if (!sendChunk(chunk, message, data)) {
-                failed = true;
+            PushOutcome chunkOutcome = sendChunk(chunk, message, data);
+            if (chunkOutcome == PushOutcome.TRANSIENT_FAILED) {
+                transientFailed = true;
+            } else if (chunkOutcome == PushOutcome.PERMANENT_FAILED) {
+                permanentFailed = true;
             }
         }
-        return failed ? PushOutcome.FAILED : PushOutcome.SENT;
+        if (transientFailed) {
+            return PushOutcome.TRANSIENT_FAILED;
+        }
+        return permanentFailed ? PushOutcome.PERMANENT_FAILED : PushOutcome.SENT;
     }
 
-    private boolean sendChunk(List<String> chunk, PushMessage message, Map<String, String> data) {
+    private PushOutcome sendChunk(List<String> chunk, PushMessage message, Map<String, String> data) {
         AtomicReference<List<String>> targets = new AtomicReference<>(chunk);
         AtomicBoolean permanentFailure = new AtomicBoolean(false);
         try {
@@ -98,7 +105,6 @@ public class ExpoPushAdapter implements PushSenderPort {
                     permanentFailure.set(true);
                     return null;
                 }
-                log.info("[Expo] 응답: {}", response);
                 TicketResult result = readTickets(response, targets.get());
                 if (result.permanentErrors() > 0) permanentFailure.set(true);
                 if (!result.retryTokens().isEmpty()) {
@@ -108,16 +114,16 @@ public class ExpoPushAdapter implements PushSenderPort {
                 return null;
             });
         } catch (Exception e) {
-            log.error("[Expo] 최종 실패: kind=TRANSIENT, type={}, sourceId={}, tokens={}, cause={}",
-                    message.type(), message.sourceId(), targets.get().size(), e.getMessage(), e);
-            return false;
+            log.error("[Expo] 최종 실패: kind=TRANSIENT, type={}, sourceId={}, tokens={}, error_type={}",
+                    message.type(), message.sourceId(), targets.get().size(), e.getClass().getName(), e);
+            return PushOutcome.TRANSIENT_FAILED;
         }
         if (permanentFailure.get()) {
             log.error("[Expo] 최종 실패: kind=PERMANENT, type={}, sourceId={}, tokens={}",
                     message.type(), message.sourceId(), chunk.size());
-            return false;
+            return PushOutcome.PERMANENT_FAILED;
         }
-        return true;
+        return PushOutcome.SENT;
     }
 
     private String post(List<String> tokens, PushMessage message, Map<String, String> data) {
@@ -129,6 +135,11 @@ public class ExpoPushAdapter implements PushSenderPort {
                     m.put("body", message.body());
                     m.put("sound", "default");
                     m.put("data", data);
+                    if (message.collapseKey() != null && !message.collapseKey().isBlank()) {
+                        // Android FCM notification.tag 및 iOS APNs apns-collapse-id 로 중복 표시를 억제한다.
+                        m.put("tag", message.collapseKey());
+                        m.put("collapseId", message.collapseKey());
+                    }
                     return m;
                 })
                 .toList();
@@ -153,6 +164,9 @@ public class ExpoPushAdapter implements PushSenderPort {
         data.put("alertType", type.name());
         if (sourceId != null) {
             data.put("sourceId", String.valueOf(sourceId));
+            if (type == NotificationType.FEEDBACK_ANSWER) {
+                data.put("feedbackId", String.valueOf(sourceId));
+            }
             if (type == NotificationType.CHATTING || type == NotificationType.RESERVATION_REMINDER
                     || type == NotificationType.RESERVATION_CANCEL) {
                 data.put("roomId", String.valueOf(sourceId));
@@ -193,8 +207,8 @@ public class ExpoPushAdapter implements PushSenderPort {
                         ? ticket.getAsJsonObject("details")
                         : null;
                 String error = details == null ? null : asString(details, "error");
-                log.warn("[Expo] ticket error: message={}, error={}, details={}",
-                        asString(ticket, "message"), error, details);
+                // ticket message/details 에는 device token 이 들어 있어 error 코드만 남긴다.
+                log.warn("[Expo] ticket error: error={}", error);
                 if (aligned && TRANSIENT_TICKET_ERRORS.contains(error)) {
                     retry.add(tokens.get(i));
                 } else {
@@ -203,7 +217,7 @@ public class ExpoPushAdapter implements PushSenderPort {
             }
             return new TicketResult(permanent, retry);
         } catch (Exception e) {
-            log.warn("[Expo] 응답 파싱 실패: {}", e.getMessage());
+            log.warn("[Expo] 응답 파싱 실패: error_type={}", e.getClass().getName());
             return TicketResult.OK;
         }
     }

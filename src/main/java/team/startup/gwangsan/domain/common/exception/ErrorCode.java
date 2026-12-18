@@ -7,6 +7,10 @@ import lombok.Getter;
 @AllArgsConstructor
 public enum ErrorCode {
 
+    INVALID_FEEDBACK(400, "문의 내용, 이미지 또는 상태가 올바르지 않습니다."),
+    NOT_FOUND_FEEDBACK(404, "문의 내역을 찾을 수 없습니다."),
+    FORBIDDEN_FEEDBACK(403, "해당 문의에 접근할 권한이 없습니다."),
+
     APP_VERSION_UNAVAILABLE(503, "앱 버전 정보가 아직 준비되지 않았습니다."),
 
     // token
@@ -22,6 +26,7 @@ public enum ErrorCode {
     NOT_FOUND_DUMMY_MEMBER(404, "더미 사용자가 존재하지 않습니다."),
     NOT_FOUND_RECOMMENDER(404, "추천인이 존재하지 않습니다."),
     NOT_FOUND_MEMBER_DETAIL(404, "회원 상세 정보를 찾을 수 없습니다."),
+    DUPLICATE_GWANGSAN_LEDGER(409, "이미 반영된 광산 이동입니다."),
     NOT_ALLOWED_USER_ACCESS(403, "사용자 목록 조회 권한이 없습니다."),
 
     // dong & place
@@ -68,6 +73,14 @@ public enum ErrorCode {
     // admin
     NOT_FOUND_ALERT_TYPE(404, "존재하지 않는 Alert Type 입니다."),
     NOT_FOUND_ADMIN_ALERT(404, "존재하지 않는 어드민 알림입니다."),
+    ROLE_CHANGE_FORBIDDEN(403, "본부 관리자만 역할을 변경할 수 있습니다."),
+    HEAD_ADMIN_ROLE_ASSIGNMENT_FORBIDDEN(403, "본부 관리자 역할은 부여할 수 없습니다."),
+    PLACE_ID_REQUIRED_FOR_PLACE_ADMIN(400, "지점 관리자 지정 시 지점 ID는 필수입니다."),
+    PLACE_ADMIN_LIMIT_EXCEEDED(409, "지점 관리자는 지점당 최대 2명까지 지정할 수 있습니다."),
+    HEAD_ADMIN_ROLE_CHANGE_FORBIDDEN(403, "본부 관리자의 역할은 변경할 수 없습니다."),
+    ADMIN_PLACE_SELF_CHANGE_FORBIDDEN(403, "관리자는 자신의 지점을 직접 변경할 수 없습니다."),
+    INVALID_MEMBER_LOCATION_UPDATE(400, "수정할 동 또는 지점을 하나 이상 입력해야 합니다."),
+    INVALID_GWANGSAN_ADJUSTMENT(400, "조정할 광산은 0일 수 없습니다."),
 
     // server
     INTERNAL_SERVER_ERROR(500, "예기치 못한 서버 에러가 발생했습니다."),

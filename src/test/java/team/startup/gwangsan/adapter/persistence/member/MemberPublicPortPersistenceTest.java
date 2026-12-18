@@ -48,12 +48,14 @@ class MemberPublicPortPersistenceTest {
     @Autowired private AddMemberLightUseCase addMemberLightUseCase;
 
     private DongJpaEntity dong;
+    private DongJpaEntity otherDong;
     private PlaceJpaEntity place;
     private PlaceJpaEntity otherPlace;
 
     @BeforeEach
     void setUp() {
         dong = em.persist(DongJpaEntity.builder().name("테스트동").build());
+        otherDong = em.persist(DongJpaEntity.builder().name("다른동").build());
         HeadJpaEntity head = em.persist(new HeadJpaEntity("본부"));
         place = em.persist(PlaceJpaEntity.builder().name("지점").head(head).build());
         otherPlace = em.persist(PlaceJpaEntity.builder().name("다른지점").head(head).build());
@@ -163,6 +165,36 @@ class MemberPublicPortPersistenceTest {
             assertThat(em.find(MemberDetailJpaEntity.class, member.getId()).getPlace().getId()).isEqualTo(otherPlace.getId());
             assertThatThrownBy(() -> manageMemberUseCase.changeRole(noDetail.getId(), MemberRole.ROLE_HEAD_ADMIN, place.getId()))
                     .isInstanceOf(NotFoundMemberDetailException.class);
+        }
+
+        @Test
+        @DisplayName("it_동과 지점 중 전달된 값만 DB 에 반영한다")
+        void it_changes_dong_and_place() {
+            MemberJpaEntity member = member("위치변경", "01000000012", null);
+            detail(member, place, 1);
+            em.flush();
+            em.clear();
+
+            manageMemberUseCase.changeLocation(member.getId(), otherDong.getId(), null);
+            em.flush();
+            em.clear();
+            MemberDetailJpaEntity afterDongOnly = em.find(MemberDetailJpaEntity.class, member.getId());
+            assertThat(afterDongOnly.getDong().getId()).isEqualTo(otherDong.getId());
+            assertThat(afterDongOnly.getPlace().getId()).isEqualTo(place.getId());
+
+            manageMemberUseCase.changeLocation(member.getId(), null, otherPlace.getId());
+            em.flush();
+            em.clear();
+            MemberDetailJpaEntity afterPlaceOnly = em.find(MemberDetailJpaEntity.class, member.getId());
+            assertThat(afterPlaceOnly.getDong().getId()).isEqualTo(otherDong.getId());
+            assertThat(afterPlaceOnly.getPlace().getId()).isEqualTo(otherPlace.getId());
+
+            manageMemberUseCase.changeLocation(member.getId(), dong.getId(), place.getId());
+            em.flush();
+            em.clear();
+            MemberDetailJpaEntity afterBoth = em.find(MemberDetailJpaEntity.class, member.getId());
+            assertThat(afterBoth.getDong().getId()).isEqualTo(dong.getId());
+            assertThat(afterBoth.getPlace().getId()).isEqualTo(place.getId());
         }
 
         @Test

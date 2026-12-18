@@ -46,6 +46,18 @@ public class ManageMemberService implements ManageMemberUseCase {
     }
 
     @Override
+    public void changeLocation(Long memberId, Integer dongId, Integer placeId) {
+        MemberDetail detail = detail(memberId);
+        if (dongId != null) {
+            detail.changeDong(dongId);
+        }
+        if (placeId != null) {
+            detail.changePlace(placeId);
+        }
+        saveMemberPort.saveDetail(detail);
+    }
+
+    @Override
     public void rejectSignUp(Long memberId) {
         detail(memberId);
         saveMemberPort.deleteDetail(memberId);

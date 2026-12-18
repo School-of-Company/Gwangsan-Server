@@ -17,6 +17,7 @@ import team.startup.gwangsan.adapter.web.chat.dto.UpdateMessageCheckedRequest;
 import team.startup.gwangsan.adapter.web.chat.dto.ValidateChatSendableResponse;
 import team.startup.gwangsan.application.chat.data.LoadChatRoomMessagesCommand;
 import team.startup.gwangsan.application.chat.port.in.ChatRoomIdQuery;
+import team.startup.gwangsan.application.chat.port.in.ChatRoomIdsQuery;
 import team.startup.gwangsan.application.chat.port.in.ChatRoomListQuery;
 import team.startup.gwangsan.application.chat.port.in.CreateChatRoomUseCase;
 import team.startup.gwangsan.application.chat.port.in.DeleteChatMessageUseCase;
@@ -39,6 +40,7 @@ public class ChatController {
     private final LoadChatRoomMessagesUseCase loadChatRoomMessagesUseCase;
     private final ReadChatMessagesUseCase readChatMessagesUseCase;
     private final ChatRoomListQuery chatRoomListQuery;
+    private final ChatRoomIdsQuery chatRoomIdsQuery;
     private final ChatRoomIdQuery chatRoomIdQuery;
     private final HideChatRoomUseCase hideChatRoomUseCase;
     private final ValidateChatSendableQuery validateChatSendableQuery;
@@ -85,6 +87,11 @@ public class ChatController {
     @GetMapping("/rooms")
     public ResponseEntity<List<GetRoomsResponse>> getRooms(ActorContext actor) {
         return ResponseEntity.ok(ChatWebMapper.toRoomsResponse(chatRoomListQuery.query(actor)));
+    }
+
+    @GetMapping("/rooms/ids")
+    public ResponseEntity<List<Long>> getRoomIds(ActorContext actor) {
+        return ResponseEntity.ok(chatRoomIdsQuery.query(actor));
     }
 
     @GetMapping("/room/{product_id}")

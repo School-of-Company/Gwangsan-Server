@@ -14,6 +14,7 @@ import team.startup.gwangsan.domain.member.exception.NotFoundMemberDetailExcepti
 import team.startup.gwangsan.domain.member.exception.NotFoundMemberException;
 import team.startup.gwangsan.domain.member.model.Member;
 import team.startup.gwangsan.domain.member.model.MemberDetail;
+import team.startup.gwangsan.domain.member.model.MemberRole;
 import team.startup.gwangsan.adapter.persistence.place.PlaceJpaEntity;
 
 import java.util.Collection;
@@ -107,6 +108,9 @@ public class MemberPersistenceAdapter implements LoadMemberPort, SaveMemberPort,
         MemberDetailJpaEntity entity = memberDetailJpaRepository.findById(detail.getMemberId())
                 .orElseThrow(NotFoundMemberDetailException::new);
         entity.apply(detail);
+        if (!Objects.equals(entity.getDong().getId(), detail.getDongId())) {
+            entity.updateDong(entityManager.getReference(DongJpaEntity.class, detail.getDongId()));
+        }
         if (!Objects.equals(entity.getPlace().getId(), detail.getPlaceId())) {
             entity.updatePlace(entityManager.getReference(PlaceJpaEntity.class, detail.getPlaceId()));
         }
@@ -140,6 +144,11 @@ public class MemberPersistenceAdapter implements LoadMemberPort, SaveMemberPort,
     }
 
     @Override
+    public long countByPlaceAndRoleExcludingMember(Integer placeId, MemberRole role, Long excludeMemberId) {
+        return memberDetailJpaRepository.countByPlaceIdAndRoleExcludingMember(placeId, role, excludeMemberId);
+    }
+
+    @Override
     public Optional<MemberProfile> findMyProfile(Long memberId) {
         return memberDetailJpaRepository.findByMemberIdWithPlaceHeadDong(memberId)
                 .map(d -> profile(d, d.getPlace().getHead().getName(), d.getDong().getName()));
@@ -167,7 +176,7 @@ public class MemberPersistenceAdapter implements LoadMemberPort, SaveMemberPort,
     private static MemberProfile profile(MemberDetailJpaEntity d, String headName, String dongName) {
         MemberJpaEntity m = d.getMember();
         return new MemberProfile(m.getId(), m.getNickname(), m.getName(), m.getPhoneNumber(), m.getRole(),
-                m.getStatus(), m.getJoinedAt(), d.getPlace().getName(), headName, dongName, d.getLight(),
+                m.getStatus(), m.getJoinedAt(), d.getPlace().getId(), d.getPlace().getName(), headName, dongName, d.getLight(),
                 d.getGwangsan(), d.getDescription());
     }
 
