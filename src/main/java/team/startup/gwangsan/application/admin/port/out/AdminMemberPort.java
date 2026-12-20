@@ -28,6 +28,9 @@ public interface AdminMemberPort {
     /** 회원의 현재 역할이 본부 관리자인지. 회원이 없으면 false. */
     boolean isHeadAdmin(Long memberId);
 
+    /** 회원의 현재 역할이 지점 관리자(코디네이터)인지. 회원이 없으면 false. */
+    boolean isPlaceAdmin(Long memberId);
+
     boolean isPendingMember(Long memberId);
 
     void adjustGwangsan(Long memberId, Integer gwangsan);

@@ -87,14 +87,24 @@ class AdminLegacyBridgesTest {
         }
 
         @Test
-        @DisplayName("it_회원 존재·승인 대기 확인은 member 계정 공개 query 를 쓴다")
+        @DisplayName("it_회원 존재·승인 대기·역할 확인은 member 계정 공개 query 를 쓴다")
         void it_uses_account_query() {
             when(memberAccountQuery.findById(5L)).thenReturn(Optional.of(new MemberAccount(5L, "n", "010", "h",
                     MemberRole.ROLE_USER, MemberStatus.PENDING)));
             when(memberAccountQuery.findById(6L)).thenReturn(Optional.empty());
+            when(memberAccountQuery.findById(7L)).thenReturn(Optional.of(new MemberAccount(7L, "p", "0107", "h",
+                    MemberRole.ROLE_PLACE_ADMIN, MemberStatus.ACTIVE)));
+            when(memberAccountQuery.findById(8L)).thenReturn(Optional.of(new MemberAccount(8L, "h", "0108", "h",
+                    MemberRole.ROLE_HEAD_ADMIN, MemberStatus.ACTIVE)));
 
             assertThat(bridge.isPendingMember(5L)).isTrue();
             assertThat(bridge.isPendingMember(6L)).isFalse();
+            assertThat(bridge.isPlaceAdmin(5L)).isFalse();
+            assertThat(bridge.isPlaceAdmin(6L)).isFalse();
+            assertThat(bridge.isPlaceAdmin(7L)).isTrue();
+            assertThat(bridge.isPlaceAdmin(8L)).isFalse();
+            assertThat(bridge.isHeadAdmin(8L)).isTrue();
+            assertThat(bridge.isHeadAdmin(7L)).isFalse();
             assertThatThrownBy(() -> bridge.requireMember(6L)).isInstanceOf(NotFoundMemberException.class);
         }
 
