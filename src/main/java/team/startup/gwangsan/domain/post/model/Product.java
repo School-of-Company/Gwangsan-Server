@@ -5,6 +5,7 @@ import team.startup.gwangsan.domain.post.model.Mode;
 import team.startup.gwangsan.domain.post.model.ProductStatus;
 import team.startup.gwangsan.domain.post.model.Type;
 import team.startup.gwangsan.domain.post.exception.ForbiddenProductException;
+import team.startup.gwangsan.domain.post.exception.InvalidProductGwangsanException;
 import team.startup.gwangsan.domain.post.exception.ObjectRequiredImageException;
 import team.startup.gwangsan.domain.post.exception.ProductAlreadyReservationException;
 import team.startup.gwangsan.domain.post.exception.ProductNotOngoingException;
@@ -17,6 +18,9 @@ import java.util.List;
  */
 @Getter
 public class Product {
+
+    /** 게시글 광산 상한. 30분 = 5,000 광산 기준으로 충분히 넉넉한 값이며 요청 DTO 의 @Max 와 같다. */
+    public static final int MAX_GWANGSAN = 1_000_000;
 
     private final Long id;
     private final Long authorId;
@@ -42,6 +46,7 @@ public class Product {
     public static Product create(Long authorId, Type type, Mode mode, String title, String description,
                                  Integer gwangsan, List<Long> imageIds) {
         requireImageIfObjectGiver(type, mode, imageIds);
+        requireValidGwangsan(gwangsan);
         return new Product(null, authorId, type, mode, title, description, gwangsan, ProductStatus.ONGOING);
     }
 
@@ -51,6 +56,7 @@ public class Product {
     public void update(Long actorId, Type type, Mode mode, String title, String description,
                        Integer gwangsan, List<Long> imageIds) {
         requireAuthor(actorId);
+        requireValidGwangsan(gwangsan);
         this.type = type;
         this.mode = mode;
         this.title = title;
@@ -111,6 +117,13 @@ public class Product {
     private void requireAuthor(Long actorId) {
         if (!isAuthor(actorId)) {
             throw new ForbiddenProductException();
+        }
+    }
+
+    /** 거래 완료 시 이 값이 그대로 이동하므로 음수(역방향 이동)와 과도한 값을 막는다. 0광산 나눔은 허용한다. */
+    private static void requireValidGwangsan(Integer gwangsan) {
+        if (gwangsan == null || gwangsan < 0 || gwangsan > MAX_GWANGSAN) {
+            throw new InvalidProductGwangsanException();
         }
     }
 
