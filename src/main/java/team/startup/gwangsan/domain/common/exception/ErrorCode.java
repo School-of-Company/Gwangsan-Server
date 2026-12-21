@@ -55,7 +55,7 @@ public enum ErrorCode {
     RESERVATION_PARTICIPANT_ONLY(403, "예약자 또는 상품 등록자만 예약을 취소할 수 있습니다."),
     INAPPROPRIATE_CONTENT(400, "부적절한 내용이 포함되어 있습니다."),
     PRODUCT_NOT_EDITABLE(409, "예약 중이거나 거래가 완료된 게시글은 수정할 수 없습니다."),
-    INVALID_PRODUCT_GWANGSAN(400, "게시글 광산은 0 이상 1,000,000 이하여야 합니다."),
+    INVALID_PRODUCT_GWANGSAN(400, "게시글 광산은 0 이상이어야 합니다."),
 
     // image
     INVALID_IMAGE_IDS(400, "이미지 ID는 양의 안전 정수여야 합니다."),

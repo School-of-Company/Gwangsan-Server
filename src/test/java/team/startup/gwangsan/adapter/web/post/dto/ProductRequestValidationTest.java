@@ -11,7 +11,6 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import team.startup.gwangsan.domain.post.model.Mode;
-import team.startup.gwangsan.domain.post.model.Product;
 import team.startup.gwangsan.domain.post.model.Type;
 
 import java.util.List;
@@ -55,15 +54,15 @@ class ProductRequestValidationTest {
     class Describe_create {
 
         @ParameterizedTest
-        @ValueSource(ints = {-1, -5000, Product.MAX_GWANGSAN + 1})
-        @DisplayName("음수이거나 상한을 넘는 광산을 거절한다")
+        @ValueSource(ints = {-1, -5000})
+        @DisplayName("음수 광산을 거절한다")
         void it_rejects_out_of_range_gwangsan(int gwangsan) {
             assertThat(violatedFields(create(gwangsan))).containsExactly("gwangsan");
         }
 
         @ParameterizedTest
-        @ValueSource(ints = {0, 5000, Product.MAX_GWANGSAN})
-        @DisplayName("0 이상 상한 이하의 광산은 통과한다")
+        @ValueSource(ints = {0, 5000, Integer.MAX_VALUE})
+        @DisplayName("0 이상의 광산은 통과한다")
         void it_accepts_in_range_gwangsan(int gwangsan) {
             assertThat(violatedFields(create(gwangsan))).isEmpty();
         }
@@ -74,15 +73,15 @@ class ProductRequestValidationTest {
     class Describe_patch {
 
         @ParameterizedTest
-        @ValueSource(ints = {-1, -5000, Product.MAX_GWANGSAN + 1})
-        @DisplayName("음수이거나 상한을 넘는 광산을 거절한다")
+        @ValueSource(ints = {-1, -5000})
+        @DisplayName("음수 광산을 거절한다")
         void it_rejects_out_of_range_gwangsan(int gwangsan) {
             assertThat(violatedFields(patch(gwangsan))).containsExactly("gwangsan");
         }
 
         @ParameterizedTest
-        @ValueSource(ints = {0, 5000, Product.MAX_GWANGSAN})
-        @DisplayName("0 이상 상한 이하의 광산은 통과한다")
+        @ValueSource(ints = {0, 5000, Integer.MAX_VALUE})
+        @DisplayName("0 이상의 광산은 통과한다")
         void it_accepts_in_range_gwangsan(int gwangsan) {
             assertThat(violatedFields(patch(gwangsan))).isEmpty();
         }

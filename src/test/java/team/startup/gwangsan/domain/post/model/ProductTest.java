@@ -51,20 +51,20 @@ class ProductTest {
         }
 
         @Test
-        @DisplayName("광산이 없거나 음수이거나 상한을 넘으면 InvalidProductGwangsanException")
+        @DisplayName("광산이 없거나 음수이면 InvalidProductGwangsanException")
         void it_rejects_out_of_range_gwangsan() {
-            for (Integer gwangsan : new Integer[]{null, -1, Integer.MIN_VALUE, Product.MAX_GWANGSAN + 1}) {
+            for (Integer gwangsan : new Integer[]{null, -1, Integer.MIN_VALUE}) {
                 assertThatThrownBy(() -> Product.create(10L, Type.SERVICE, Mode.GIVER, "t", "d", gwangsan, List.of()))
                         .isInstanceOf(InvalidProductGwangsanException.class);
             }
         }
 
         @Test
-        @DisplayName("0광산과 상한 값은 허용한다")
+        @DisplayName("0광산과 큰 값은 허용한다")
         void it_allows_zero_and_max_gwangsan() {
             assertThat(Product.create(10L, Type.SERVICE, Mode.GIVER, "t", "d", 0, List.of()).getGwangsan()).isZero();
-            assertThat(Product.create(10L, Type.SERVICE, Mode.GIVER, "t", "d", Product.MAX_GWANGSAN, List.of())
-                    .getGwangsan()).isEqualTo(Product.MAX_GWANGSAN);
+            assertThat(Product.create(10L, Type.SERVICE, Mode.GIVER, "t", "d", Integer.MAX_VALUE, List.of())
+                    .getGwangsan()).isEqualTo(Integer.MAX_VALUE);
         }
     }
 
@@ -119,13 +119,11 @@ class ProductTest {
         }
 
         @Test
-        @DisplayName("범위를 벗어난 광산이면 InvalidProductGwangsanException 이고 값을 바꾸지 않는다")
+        @DisplayName("음수 광산이면 InvalidProductGwangsanException 이고 값을 바꾸지 않는다")
         void it_rejects_out_of_range_gwangsan() {
             Product product = product(ProductStatus.ONGOING);
 
             assertThatThrownBy(() -> product.update(10L, Type.SERVICE, Mode.GIVER, "t", "d", -1, List.of()))
-                    .isInstanceOf(InvalidProductGwangsanException.class);
-            assertThatThrownBy(() -> product.update(10L, Type.SERVICE, Mode.GIVER, "t", "d", Product.MAX_GWANGSAN + 1, List.of()))
                     .isInstanceOf(InvalidProductGwangsanException.class);
             assertThat(product.getGwangsan()).isEqualTo(5000);
             assertThat(product.getTitle()).isEqualTo("제목");

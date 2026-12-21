@@ -20,9 +20,6 @@ import java.util.List;
 @Getter
 public class Product {
 
-    /** 게시글 광산 상한. 30분 = 5,000 광산 기준으로 충분히 넉넉한 값이며 요청 DTO 의 @Max 와 같다. */
-    public static final int MAX_GWANGSAN = 1_000_000;
-
     private final Long id;
     private final Long authorId;
     private Type type;
@@ -123,9 +120,9 @@ public class Product {
         }
     }
 
-    /** 거래 완료 시 이 값이 그대로 이동하므로 음수(역방향 이동)와 과도한 값을 막는다. 0광산 나눔은 허용한다. */
+    /** 거래 완료 시 이 값이 그대로 이동하므로 음수(역방향 이동)를 막는다. 0광산 나눔은 허용한다. */
     private static void requireValidGwangsan(Integer gwangsan) {
-        if (gwangsan == null || gwangsan < 0 || gwangsan > MAX_GWANGSAN) {
+        if (gwangsan == null || gwangsan < 0) {
             throw new InvalidProductGwangsanException();
         }
     }

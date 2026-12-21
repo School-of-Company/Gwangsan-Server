@@ -39,7 +39,7 @@ INVALID_GWANGSAN_ADJUSTMENT	400	조정할 광산은 0일 수 없습니다.
 INVALID_IMAGE_IDS	400	이미지 ID는 양의 안전 정수여야 합니다.
 INVALID_MEMBER_LOCATION_UPDATE	400	수정할 동 또는 지점을 하나 이상 입력해야 합니다.
 INVALID_MEMBER_PRINCIPAL	401	현재 인증된 사용자의 정보가 유효하지 않습니다.
-INVALID_PRODUCT_GWANGSAN	400	게시글 광산은 0 이상 1,000,000 이하여야 합니다.
+INVALID_PRODUCT_GWANGSAN	400	게시글 광산은 0 이상이어야 합니다.
 INVALID_REPORT_TYPE	400	지원하지 않는 신고 유형입니다.
 INVALID_TOKEN	401	유효하지 않은 토큰입니다.
 INVALID_TRADE_STATISTICS_PERIOD	400	거래 통계 조회 기간이 올바르지 않습니다.
