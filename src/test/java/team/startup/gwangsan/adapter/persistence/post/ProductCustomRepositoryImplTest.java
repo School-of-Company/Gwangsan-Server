@@ -66,25 +66,27 @@ class ProductCustomRepositoryImplTest {
     }
 
     @Test
-    @DisplayName("동네 목록은 type·mode·상태와 회원의 지점을 함께 필터링하고 null 선택 필터를 생략하며 최신 글부터 반환한다")
+    @DisplayName("동네 목록은 type·mode·상태 목록과 회원의 지점을 함께 필터링하고 null 선택 필터를 생략하며 최신 글부터 반환한다")
     void it_filters_products_by_member_place_and_optional_product_fields() {
         PlaceJpaEntity targetPlace = place("대상");
         PlaceJpaEntity otherPlace = place("다른");
         Product matching = product(memberWithDetail("matching", targetPlace), Type.SERVICE, Mode.GIVER, ProductStatus.ONGOING);
         Product differentMode = product(memberWithDetail("mode", targetPlace), Type.SERVICE, Mode.RECEIVER, ProductStatus.ONGOING);
-        Product differentStatus = product(memberWithDetail("status", targetPlace), Type.SERVICE, Mode.GIVER, ProductStatus.COMPLETED);
+        Product reserved = product(memberWithDetail("reserved", targetPlace), Type.SERVICE, Mode.GIVER, ProductStatus.RESERVATION);
+        Product completed = product(memberWithDetail("status", targetPlace), Type.SERVICE, Mode.GIVER, ProductStatus.COMPLETED);
+        Product deleted = product(memberWithDetail("deleted", targetPlace), Type.SERVICE, Mode.GIVER, ProductStatus.DELETED);
         product(memberWithDetail("place", otherPlace), Type.SERVICE, Mode.GIVER, ProductStatus.ONGOING);
         em.flush();
         em.clear();
 
-        List<Product> filtered = repository.findProductsByTypeAndModeAndMemberDetailPlaceAndStatus(
-                Type.SERVICE, Mode.GIVER, targetPlace, ProductStatus.ONGOING);
+        List<Product> filtered = repository.findProductsByTypeAndModeAndMemberDetailPlaceAndStatusIn(
+                Type.SERVICE, Mode.GIVER, targetPlace, List.of(ProductStatus.ONGOING, ProductStatus.RESERVATION));
 
-        assertThat(filtered).extracting(Product::getId).containsExactly(matching.getId());
+        assertThat(filtered).extracting(Product::getId).containsExactly(reserved.getId(), matching.getId());
         assertThat(isLoaded(filtered.getFirst().getMember())).isTrue();
-        assertThat(repository.findProductsByTypeAndModeAndMemberDetailPlaceAndStatus(null, null, targetPlace, null))
+        assertThat(repository.findProductsByTypeAndModeAndMemberDetailPlaceAndStatusIn(null, null, targetPlace, null))
                 .extracting(Product::getId)
-                .containsExactly(differentStatus.getId(), differentMode.getId(), matching.getId());
+                .containsExactly(deleted.getId(), completed.getId(), reserved.getId(), differentMode.getId(), matching.getId());
     }
 
     @Test

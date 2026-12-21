@@ -33,7 +33,7 @@ public interface ProductPort {
     /** 상태를 저장 모델에 명시적으로 반영한다. 새 게시글이면 id 를 채워 돌려준다. */
     Product save(Product product);
 
-    List<Product> findOngoingInPlace(Type type, Mode mode, Integer placeId);
+    List<Product> findInPlace(Type type, Mode mode, Integer placeId, Collection<ProductStatus> statuses);
 
     List<Product> findByAuthor(Long authorId, Type type, Mode mode, Collection<ProductStatus> statuses);
 
