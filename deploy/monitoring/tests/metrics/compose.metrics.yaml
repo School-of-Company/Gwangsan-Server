@@ -66,6 +66,7 @@ services:
       REDIS_HOST: redis
       REDIS_PORT: "6379"
       JWT_ACCESS_SECRET: load-test-secret-at-least-32-bytes-long
+      JWT_REFRESH_SECRET: load-test-refresh-secret-at-least-32-bytes
       RDB_HOST: mariadb
       RDB_PORT: "3306"
       RDB_SCHEMA: gwangsan_db

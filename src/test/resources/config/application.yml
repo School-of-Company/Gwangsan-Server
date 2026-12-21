@@ -1,0 +1,5 @@
+# 테스트 classpath 전용. test 프로필을 쓰지 않는 Spring 테스트도 운영 비밀값 없이 기동되도록 테스트 값을 준다.
+# 운영 jar 에는 포함되지 않는다. 값은 application-test.yml 과 같게 유지한다.
+jwt:
+  accessSecret: test-access-secret-at-least-32-bytes
+  refreshSecret: test-refresh-secret-at-least-32-bytes

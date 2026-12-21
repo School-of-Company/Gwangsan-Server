@@ -37,6 +37,7 @@ import team.startup.gwangsan.application.trade.data.TradeCompletionCommand;
 import team.startup.gwangsan.domain.chat.model.MessageType;
 import team.startup.gwangsan.domain.member.model.MemberRole;
 import team.startup.gwangsan.domain.member.model.MemberStatus;
+import team.startup.gwangsan.domain.post.exception.ProductNotEditableException;
 import team.startup.gwangsan.domain.post.model.Mode;
 import team.startup.gwangsan.domain.post.model.ProductStatus;
 import team.startup.gwangsan.domain.post.model.Type;
@@ -47,6 +48,7 @@ import java.util.List;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
  * 거래 완료 후 상품 가격이 바뀌어도 거래 철회 환불액은 완료 원장(TRADE_COMPLETE)에 기록된 금액을 써야 한다.
@@ -96,9 +98,15 @@ class TradeCancelRefundAmountIntegrationTest {
         assertThat(gwangsanOf(f.buyerId)).isEqualTo(INITIAL_BALANCE - ORIGINAL_PRICE);
         assertThat(gwangsanOf(f.sellerId)).isEqualTo(INITIAL_BALANCE + ORIGINAL_PRICE);
 
-        // 2. 완료된 상품의 가격을 3,000 -> 8,000 으로 수정
-        updateProductService.execute(new UpdateProductCommand(
-                f.sellerId, f.productId, Type.SERVICE, Mode.GIVER, "수정된 상품", "설명", UPDATED_PRICE, List.of()));
+        // 2. 완료된 상품은 수정 API 로 가격을 바꿀 수 없다
+        assertThatThrownBy(() -> updateProductService.execute(new UpdateProductCommand(
+                f.sellerId, f.productId, Type.SERVICE, Mode.GIVER, "수정된 상품", "설명", UPDATED_PRICE, List.of())))
+                .isInstanceOf(ProductNotEditableException.class);
+        assertThat(jdbc.queryForObject("SELECT gwangsan FROM tbl_product WHERE product_id = ?", Integer.class, f.productId))
+                .isEqualTo(ORIGINAL_PRICE);
+
+        // 수정 제한 이전에 바뀐 데이터처럼 현재가가 완료 금액과 달라도 원장 금액이 우선해야 한다
+        changePriceDirectly(f.productId, UPDATED_PRICE);
         assertThat(jdbc.queryForObject("SELECT gwangsan FROM tbl_product WHERE product_id = ?", Integer.class, f.productId))
                 .isEqualTo(UPDATED_PRICE);
 
@@ -128,9 +136,11 @@ class TradeCancelRefundAmountIntegrationTest {
         assertThat(gwangsanOf(f.buyerId)).isEqualTo(INITIAL_BALANCE);
         assertThat(gwangsanOf(f.sellerId)).isEqualTo(INITIAL_BALANCE);
 
-        // 2. 완료된 상품의 가격을 0 -> 8,000 으로 수정
-        updateProductService.execute(new UpdateProductCommand(
-                f.sellerId, f.productId, Type.SERVICE, Mode.GIVER, "가격 변경 상품", "설명", UPDATED_PRICE, List.of()));
+        // 2. 완료된 상품은 수정 API 로 가격을 바꿀 수 없다. 수정 제한 이전 데이터처럼 현재가만 0 -> 8,000 으로 바꾼다
+        assertThatThrownBy(() -> updateProductService.execute(new UpdateProductCommand(
+                f.sellerId, f.productId, Type.SERVICE, Mode.GIVER, "가격 변경 상품", "설명", UPDATED_PRICE, List.of())))
+                .isInstanceOf(ProductNotEditableException.class);
+        changePriceDirectly(f.productId, UPDATED_PRICE);
 
         // 3. 거래 철회 요청 및 승인
         requestTradeCancelService.execute(new RequestTradeCancelCommand(f.sellerId, f.productId, "철회 사유", List.of()));
@@ -150,6 +160,10 @@ class TradeCancelRefundAmountIntegrationTest {
                 Integer.class, cancelId, f.sellerId);
         assertThat(buyerRefund).isZero();
         assertThat(sellerRefund).isZero();
+    }
+
+    private void changePriceDirectly(long productId, int price) {
+        jdbc.update("UPDATE tbl_product SET gwangsan = ? WHERE product_id = ?", price, productId);
     }
 
     private int gwangsanOf(long memberId) {

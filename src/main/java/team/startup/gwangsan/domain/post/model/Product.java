@@ -5,8 +5,10 @@ import team.startup.gwangsan.domain.post.model.Mode;
 import team.startup.gwangsan.domain.post.model.ProductStatus;
 import team.startup.gwangsan.domain.post.model.Type;
 import team.startup.gwangsan.domain.post.exception.ForbiddenProductException;
+import team.startup.gwangsan.domain.post.exception.InvalidProductGwangsanException;
 import team.startup.gwangsan.domain.post.exception.ObjectRequiredImageException;
 import team.startup.gwangsan.domain.post.exception.ProductAlreadyReservationException;
+import team.startup.gwangsan.domain.post.exception.ProductNotEditableException;
 import team.startup.gwangsan.domain.post.exception.ProductNotOngoingException;
 import team.startup.gwangsan.domain.post.exception.ReservedProductDeletionException;
 
@@ -42,21 +44,25 @@ public class Product {
     public static Product create(Long authorId, Type type, Mode mode, String title, String description,
                                  Integer gwangsan, List<Long> imageIds) {
         requireImageIfObjectGiver(type, mode, imageIds);
+        requireValidGwangsan(gwangsan);
         return new Product(null, authorId, type, mode, title, description, gwangsan, ProductStatus.ONGOING);
     }
 
     /**
-     * 기존 동작대로 수정하면 상태가 ONGOING 으로 돌아간다.
+     * 진행 중인 게시글만 수정한다. 예약·완료 후에는 거래 상대가 합의한 조건(광산 포함)이 바뀌지 않아야 한다.
      */
     public void update(Long actorId, Type type, Mode mode, String title, String description,
                        Integer gwangsan, List<Long> imageIds) {
         requireAuthor(actorId);
+        if (status != ProductStatus.ONGOING) {
+            throw new ProductNotEditableException();
+        }
+        requireValidGwangsan(gwangsan);
         this.type = type;
         this.mode = mode;
         this.title = title;
         this.description = description;
         this.gwangsan = gwangsan;
-        this.status = ProductStatus.ONGOING;
         requireImageIfObjectGiver(type, mode, imageIds);
     }
 
@@ -111,6 +117,13 @@ public class Product {
     private void requireAuthor(Long actorId) {
         if (!isAuthor(actorId)) {
             throw new ForbiddenProductException();
+        }
+    }
+
+    /** 거래 완료 시 이 값이 그대로 이동하므로 음수(역방향 이동)를 막는다. 0광산 나눔은 허용한다. */
+    private static void requireValidGwangsan(Integer gwangsan) {
+        if (gwangsan == null || gwangsan < 0) {
+            throw new InvalidProductGwangsanException();
         }
     }
 

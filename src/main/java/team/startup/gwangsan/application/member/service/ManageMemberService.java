@@ -6,6 +6,7 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import team.startup.gwangsan.application.member.port.in.ManageMemberUseCase;
 import team.startup.gwangsan.application.member.port.out.LoadMemberPort;
+import team.startup.gwangsan.application.member.port.out.MemberSessionPort;
 import team.startup.gwangsan.application.member.port.out.SaveMemberPort;
 import team.startup.gwangsan.domain.member.exception.NotFoundMemberDetailException;
 import team.startup.gwangsan.domain.member.exception.NotFoundMemberException;
@@ -24,12 +25,17 @@ public class ManageMemberService implements ManageMemberUseCase {
 
     private final LoadMemberPort loadMemberPort;
     private final SaveMemberPort saveMemberPort;
+    private final MemberSessionPort memberSessionPort;
 
     @Override
     public void changeStatus(Long memberId, MemberStatus status) {
         Member member = member(memberId);
         member.changeStatus(status);
         saveMemberPort.save(member);
+        // 정지 등으로 비활성화되면 refresh token 을 지워 재발급을 막는다. access token 은 인증 필터가 상태로 거절한다.
+        if (status != MemberStatus.ACTIVE) {
+            memberSessionPort.revoke(member.getPhoneNumber());
+        }
     }
 
     @Override

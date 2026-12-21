@@ -25,7 +25,7 @@ public class ValidateChatSendableService implements ValidateChatSendableQuery {
     private final ChatBlockPort blockPort;
     private final ChatImagePort imagePort;
 
-    /** 검사 순서: 방(404) → 참여자(404) → 차단(403) → 이미지 ID 형식(400) → 이미지 존재(404). */
+    /** 검사 순서: 방(404) → 참여자(404) → 차단(403) → 이미지 ID 형식(400) → 이미지 존재·본인 업로드(404). */
     @Override
     @Transactional(readOnly = true)
     public Optional<List<ChatImage>> query(ActorContext actor, Long roomId, List<String> imageIds) {
@@ -41,7 +41,7 @@ public class ValidateChatSendableService implements ValidateChatSendableQuery {
             return Optional.empty();
         }
         List<Long> parsedIds = ChatImageIdPolicy.parse(imageIds);
-        Map<Long, String> urls = imagePort.requireImageUrls(parsedIds);
+        Map<Long, String> urls = imagePort.requireImageUrls(parsedIds, memberId);
         return Optional.of(parsedIds.stream().map(id -> new ChatImage(id, urls.get(id))).toList());
     }
 }

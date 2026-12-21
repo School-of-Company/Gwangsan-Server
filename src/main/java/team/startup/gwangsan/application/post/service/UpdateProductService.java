@@ -25,7 +25,8 @@ public class UpdateProductService implements UpdateProductUseCase {
     @Override
     @Transactional
     public void execute(UpdateProductCommand command) {
-        Product product = productPort.findActive(command.productId())
+        // 거래 완료·예약과 같은 상품 잠금으로 직렬화해 상태 검사 후 완료된 게시글을 덮어쓰지 않게 한다.
+        Product product = productPort.lockActive(command.productId())
                 .orElseThrow(NotFoundProductException::new);
         List<Long> imageIds = command.imageIds() != null ? command.imageIds() : List.of();
         product.update(command.actorId(), command.type(), command.mode(), command.title(),

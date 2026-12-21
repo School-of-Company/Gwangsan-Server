@@ -1,4 +1,6 @@
 package team.startup.gwangsan.application.image.data;
 
-public record DeleteImageCommand(Long imageId) {
+import team.startup.gwangsan.domain.common.ActorContext;
+
+public record DeleteImageCommand(ActorContext actor, Long imageId) {
 }

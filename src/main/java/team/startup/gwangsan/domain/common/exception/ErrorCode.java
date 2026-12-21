@@ -54,6 +54,8 @@ public enum ErrorCode {
     PRODUCT_NOT_RESERVATION(400, "예약되지 않은 상품입니다."),
     RESERVATION_PARTICIPANT_ONLY(403, "예약자 또는 상품 등록자만 예약을 취소할 수 있습니다."),
     INAPPROPRIATE_CONTENT(400, "부적절한 내용이 포함되어 있습니다."),
+    PRODUCT_NOT_EDITABLE(409, "예약 중이거나 거래가 완료된 게시글은 수정할 수 없습니다."),
+    INVALID_PRODUCT_GWANGSAN(400, "게시글 광산은 0 이상이어야 합니다."),
 
     // image
     INVALID_IMAGE_IDS(400, "이미지 ID는 양의 안전 정수여야 합니다."),
@@ -62,6 +64,7 @@ public enum ErrorCode {
     NOT_FOUND_IMAGE_IDS(404, "존재하지 않는 이미지 ID가 포함되어 있습니다."),
     IMAGE_UPLOAD_FAILED(500, "이미지 업로드에 실패했습니다."),
     IMAGE_DELETE_FAILED(500, "이미지 삭제에 실패했습니다."),
+    IMAGE_DELETE_FORBIDDEN(403, "본인이 업로드한 이미지만 삭제할 수 있습니다."),
     INAPPROPRIATE_IMAGE(400, "부적절한 이미지가 포함되어 있습니다."),
 
     // report

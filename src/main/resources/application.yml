@@ -8,7 +8,8 @@ spring:
     driver-class-name: ${DB_DRIVER_CLASS:org.mariadb.jdbc.Driver}
     url: jdbc:${RDB_TYPE:mariadb}://${RDB_HOST:localhost}:${RDB_PORT:3306}/${RDB_SCHEMA:gwangsan_db}
     username: ${DB_USER:root}
-    password: ${DB_PASSWORD:12345678}
+    # 비밀값은 기본값 없이 환경변수로만 받는다. 빠지면 기동이 실패한다.
+    password: ${DB_PASSWORD}
   flyway:
     enabled: false
   jpa:
@@ -40,9 +41,10 @@ spring:
       host: ${REDIS_HOST:localhost}
       port: ${REDIS_PORT:6379}
 
+# 비밀값은 기본값 없이 환경변수로만 받는다. 빠지거나 32바이트 미만이면 JwtProperties 가 기동을 막는다.
 jwt:
-  accessSecret: ${JWT_ACCESS_SECRET:qXWbwKO97FDyg8AdNGh5SakyMHgdEdyfUZi3WPxKZ/c=}
-  refreshSecret: ${JWT_REFRESH_SECRET:bddf2bea2033a184add4770ca6fe8957de4e175f2a295658d3dca73a458573c6}
+  accessSecret: ${JWT_ACCESS_SECRET}
+  refreshSecret: ${JWT_REFRESH_SECRET}
 
 sms:
   apiKey: ${SMS_API_KEY}
