@@ -29,6 +29,10 @@ public class ProductListQueryService implements PlaceProductsQuery, MemberProduc
     private static final List<ProductStatus> VISIBLE =
             List.of(ProductStatus.ONGOING, ProductStatus.COMPLETED, ProductStatus.RESERVATION);
 
+    /** 지점 목록은 예약 중 게시글도 숨기지 않고 isReserved 로 표시한다. 거래 완료 글은 뺀다. */
+    private static final List<ProductStatus> PLACE_LISTED =
+            List.of(ProductStatus.ONGOING, ProductStatus.RESERVATION);
+
     private final ProductPort productPort;
     private final ProductImagePort productImagePort;
     private final ProductMemberPort memberPort;
@@ -37,7 +41,7 @@ public class ProductListQueryService implements PlaceProductsQuery, MemberProduc
     @Transactional(readOnly = true)
     public List<ProductView> query(Long actorId, Type type, Mode mode) {
         Integer placeId = memberPort.placeIdOf(actorId);
-        List<Product> products = productPort.findOngoingInPlace(type, mode, placeId);
+        List<Product> products = productPort.findInPlace(type, mode, placeId, PLACE_LISTED);
         if (products.isEmpty()) {
             return List.of();
         }

@@ -14,7 +14,7 @@ public interface ProductCustomRepository {
 
     List<Product> findAdminProducts(Type type, Mode mode, Long lastId, int size);
 
-    List<Product> findProductsByTypeAndModeAndMemberDetailPlaceAndStatus(Type type, Mode mode, PlaceJpaEntity place, ProductStatus status);
+    List<Product> findProductsByTypeAndModeAndMemberDetailPlaceAndStatusIn(Type type, Mode mode, PlaceJpaEntity place, Collection<ProductStatus> statuses);
 
     List<Product> findProductByMemberAndTypeAndModeAndStatusIn(MemberJpaEntity member, Type type, Mode mode, Collection<ProductStatus> statuses);
 }

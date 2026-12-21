@@ -132,11 +132,12 @@ class ProductQueryServiceTest {
         }
 
         @Test
-        @DisplayName("지점 목록은 진행 중 게시글에 작성자별 프로필과 이미지를 붙인다")
+        @DisplayName("지점 목록은 진행 중·예약 중 게시글에 작성자별 프로필과 이미지를 붙인다")
         void it_lists_place_products() {
             when(memberPort.placeIdOf(1L)).thenReturn(5);
-            when(productPort.findOngoingInPlace(Type.OBJECT, null, 5)).thenReturn(List.of(
-                    product(7L, 2L, ProductStatus.ONGOING), product(8L, 3L, ProductStatus.ONGOING),
+            when(productPort.findInPlace(Type.OBJECT, null, 5, List.of(ProductStatus.ONGOING, ProductStatus.RESERVATION)))
+                    .thenReturn(List.of(
+                    product(7L, 2L, ProductStatus.ONGOING), product(8L, 3L, ProductStatus.RESERVATION),
                     product(9L, 2L, ProductStatus.ONGOING)));
             when(memberPort.profiles(List.of(2L, 3L))).thenReturn(Map.of(
                     2L, new AuthorProfile(2L, "둘", "광산", 20), 3L, new AuthorProfile(3L, "셋", "광산", 5)));
@@ -150,13 +151,15 @@ class ProductQueryServiceTest {
             assertThat(views.get(1).member().light()).isEqualTo(1);
             assertThat(views.get(0).images()).hasSize(1);
             assertThat(views.get(1).images()).isEmpty();
+            assertThat(views).extracting(ProductView::reserved).containsExactly(false, true, false);
         }
 
         @Test
         @DisplayName("비어 있으면 작성자·이미지를 조회하지 않는다")
         void it_returns_empty_without_enrichment() {
             when(memberPort.placeIdOf(1L)).thenReturn(5);
-            when(productPort.findOngoingInPlace(null, null, 5)).thenReturn(List.of());
+            when(productPort.findInPlace(null, null, 5, List.of(ProductStatus.ONGOING, ProductStatus.RESERVATION)))
+                    .thenReturn(List.of());
 
             assertThat(service().query(1L, null, null)).isEmpty();
             verify(memberPort, never()).profiles(any());

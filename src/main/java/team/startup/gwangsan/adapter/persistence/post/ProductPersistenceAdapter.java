@@ -87,9 +87,9 @@ public class ProductPersistenceAdapter implements ProductPort {
     }
 
     @Override
-    public List<Product> findOngoingInPlace(Type type, Mode mode, Integer placeId) {
-        return productRepository.findProductsByTypeAndModeAndMemberDetailPlaceAndStatus(
-                        type, mode, entityManager.getReference(PlaceJpaEntity.class, placeId), ProductStatus.ONGOING)
+    public List<Product> findInPlace(Type type, Mode mode, Integer placeId, Collection<ProductStatus> statuses) {
+        return productRepository.findProductsByTypeAndModeAndMemberDetailPlaceAndStatusIn(
+                        type, mode, entityManager.getReference(PlaceJpaEntity.class, placeId), statuses)
                 .stream().map(ProductPersistenceAdapter::toDomain).toList();
     }
 

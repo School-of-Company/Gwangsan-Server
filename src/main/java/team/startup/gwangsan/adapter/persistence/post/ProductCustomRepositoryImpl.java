@@ -60,7 +60,7 @@ public class ProductCustomRepositoryImpl implements ProductCustomRepository {
     }
 
     @Override
-    public List<Product> findProductsByTypeAndModeAndMemberDetailPlaceAndStatus(Type type, Mode mode, PlaceJpaEntity place, ProductStatus status) {
+    public List<Product> findProductsByTypeAndModeAndMemberDetailPlaceAndStatusIn(Type type, Mode mode, PlaceJpaEntity place, Collection<ProductStatus> statuses) {
         return queryFactory
                 .selectFrom(product).distinct()
                 .join(product.member, member).fetchJoin()
@@ -69,7 +69,7 @@ public class ProductCustomRepositoryImpl implements ProductCustomRepository {
                         typeEq(type),
                         modeEq(mode),
                         memberDetail.place.eq(place),
-                        statusEq(status)
+                        statusIn(statuses)
                 )
                 .orderBy(product.id.desc())
                 .fetch()
@@ -99,10 +99,6 @@ public class ProductCustomRepositoryImpl implements ProductCustomRepository {
 
     private BooleanExpression modeEq(Mode mode) {
         return mode != null ? product.mode.eq(mode) : null;
-    }
-
-    private BooleanExpression statusEq(ProductStatus status) {
-        return status != null ? product.status.eq(status) : null;
     }
 
     private BooleanExpression statusIn(Collection<ProductStatus> statuses) {
