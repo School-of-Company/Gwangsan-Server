@@ -25,8 +25,8 @@ public interface ChatMessagePort {
     /** 요청 이미지 중 실제 존재하는 ID (공유 잠금). */
     Set<Long> findExistingImageIds(List<Long> imageIds);
 
-    /** 존재하는 이미지만 링크한다 (없는 ID 는 무시, 중복 ID 는 한 번). */
-    List<ChatImage> linkImages(Long messageId, List<Long> imageIds);
+    /** 존재하고 uploaderId 가 업로드한 이미지만 링크한다 (그 외 ID 는 무시, 중복 ID 는 한 번). */
+    List<ChatImage> linkImages(Long messageId, Long uploaderId, List<Long> imageIds);
 
     /** 쓰기 잠금. */
     Optional<ChatMessage> findForUpdate(Long messageId);

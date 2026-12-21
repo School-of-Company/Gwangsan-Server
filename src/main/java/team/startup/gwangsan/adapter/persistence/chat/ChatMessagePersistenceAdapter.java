@@ -51,10 +51,13 @@ public class ChatMessagePersistenceAdapter implements ChatMessagePort, ChatMessa
     }
 
     @Override
-    public List<ChatImage> linkImages(Long messageId, List<Long> imageIds) {
+    public List<ChatImage> linkImages(Long messageId, Long uploaderId, List<Long> imageIds) {
         // ID 목록 IN 조회라 없는 ID 는 빠지고 중복 ID 는 한 번만 나온다 (기존 findAllById 와 같은 의미).
-        List<ImageJpaEntity> images = entityManager.createQuery("SELECT i FROM Image i WHERE i.id IN :ids", ImageJpaEntity.class)
+        // 발신자가 업로드하지 않은 이미지(업로드 회원 정보가 없는 기존 이미지 포함)도 빠진다.
+        List<ImageJpaEntity> images = entityManager.createQuery(
+                        "SELECT i FROM Image i WHERE i.id IN :ids AND i.uploaderId = :uploaderId", ImageJpaEntity.class)
                 .setParameter("ids", imageIds)
+                .setParameter("uploaderId", uploaderId)
                 .getResultList();
         ChatMessageJpaEntity message = messages.getReferenceById(messageId);
         imageLinks.saveAll(images.stream()

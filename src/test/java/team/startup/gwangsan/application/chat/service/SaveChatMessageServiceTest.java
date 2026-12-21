@@ -96,6 +96,19 @@ class SaveChatMessageServiceTest {
         }
 
         @Test
+        @DisplayName("it_발신자가 채팅방 참여자가 아니면 저장 없이 NotFoundChatRoomException 을 던진다")
+        void it_rejects_non_participant_sender() {
+            when(memberPort.exists(3L)).thenReturn(true);
+            when(roomPort.load(ROOM)).thenReturn(Optional.of(room()));
+
+            assertThatThrownBy(() -> service.execute(command(3L, MessageType.IMAGE, List.of(5L))))
+                    .isInstanceOf(NotFoundChatRoomException.class);
+            verify(messagePort, never()).insertIfAbsent(any());
+            verify(messagePort, never()).linkImages(anyLong(), anyLong(), any());
+            verifyNoInteractions(blockPort, pushPort);
+        }
+
+        @Test
         @DisplayName("it_TEXT 를 저장하고 상대에게 푸시하며 숨김 상태는 바꾸지 않는다")
         void it_saves_text_and_notifies_recipient() {
             givenNewMessage(room());
@@ -104,7 +117,7 @@ class SaveChatMessageServiceTest {
 
             assertThat(saved).isEqualTo(new SavedChatMessage(100L, List.of(), CREATED, BUYER, false));
             verify(pushPort).notifyNewMessage(100L, SELLER, ROOM);
-            verify(messagePort, never()).linkImages(anyLong(), any());
+            verify(messagePort, never()).linkImages(anyLong(), anyLong(), any());
             verify(roomPort, never()).saveHiddenState(any());
         }
 
@@ -120,15 +133,15 @@ class SaveChatMessageServiceTest {
             InOrder order = inOrder(messagePort, blockPort);
             order.verify(messagePort).insertIfAbsent(any());
             order.verify(blockPort).validateNotBlocked(BUYER, SELLER);
-            verify(messagePort, never()).linkImages(anyLong(), any());
+            verify(messagePort, never()).linkImages(anyLong(), anyLong(), any());
             verifyNoInteractions(pushPort);
         }
 
         @Test
-        @DisplayName("it_IMAGE 이고 imageIds 가 있으면 링크 결과를 응답한다")
+        @DisplayName("it_IMAGE 이고 imageIds 가 있으면 발신자 기준으로 링크한 결과를 응답한다")
         void it_links_images() {
             givenNewMessage(room());
-            when(messagePort.linkImages(100L, List.of(5L, 999L))).thenReturn(List.of(IMAGE));
+            when(messagePort.linkImages(100L, BUYER, List.of(5L, 999L))).thenReturn(List.of(IMAGE));
 
             SavedChatMessage saved = service.execute(command(BUYER, MessageType.IMAGE, List.of(5L, 999L)));
 
@@ -143,7 +156,7 @@ class SaveChatMessageServiceTest {
 
             service.execute(command(BUYER, MessageType.IMAGE, kind == null ? null : List.of()));
 
-            verify(messagePort, never()).linkImages(anyLong(), any());
+            verify(messagePort, never()).linkImages(anyLong(), anyLong(), any());
         }
 
         @Test

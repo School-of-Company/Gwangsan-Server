@@ -157,9 +157,16 @@ class ChatMessageIdempotencyIntegrationTest {
             ChatRoomJpaEntity room = ChatRoomJpaEntity.builder().buyer(buyer).seller(seller)
                     .createdAt(LocalDateTime.now()).isActive(true).build();
             entityManager.persist(room);
-            ImageJpaEntity image = ImageJpaEntity.builder().imageUrl("https://example.test/image").build();
+            MemberJpaEntity outsider = member("outsider-" + suffix);
+            entityManager.persist(outsider);
+            ImageJpaEntity image = ImageJpaEntity.builder().imageUrl("https://example.test/image")
+                    .uploaderId(buyer.getId()).build();
             entityManager.persist(image);
-            return new Fixture(buyer.getId(), seller.getId(), room.getId(), image.getId());
+            ImageJpaEntity sellerImage = ImageJpaEntity.builder().imageUrl("https://example.test/seller-image")
+                    .uploaderId(seller.getId()).build();
+            entityManager.persist(sellerImage);
+            return new Fixture(buyer.getId(), seller.getId(), room.getId(), image.getId(),
+                    outsider.getId(), sellerImage.getId());
         });
         deviceTokens.save(DeviceToken.builder().deviceId("test-device").userId(fixture.sellerId())
                 .deviceToken("test-token").osType(OsType.ANDROID).build());
@@ -639,6 +646,30 @@ class ChatMessageIdempotencyIntegrationTest {
     }
 
     @Test
+    void non_participant_sender_is_dead_lettered_without_saving() {
+        Map<String, String> body = payload(3150L, "TEXT");
+        body.put("senderId", fixture.outsiderId().toString());
+        publish(body);
+        worker.consumeMessages();
+        assertThat(messageCount(3150L)).isZero();
+        assertThat(outboxCount()).isZero();
+        assertThat(redisTemplate.opsForStream().size(props.getDlqKey())).isEqualTo(1);
+        assertThat(pendingCount()).isZero();
+    }
+
+    @Test
+    void only_images_uploaded_by_sender_are_linked() {
+        Map<String, String> body = payload(3160L, "IMAGE");
+        body.put("imageIds", "[" + fixture.imageId() + "," + fixture.sellerImageId() + "]");
+        publish(body);
+        worker.consumeMessages();
+        assertThat(messageCount(3160L)).isEqualTo(1);
+        assertThat(linkCount(3160L)).isEqualTo(1);
+        assertThat(jdbc.queryForObject("SELECT image_id FROM tbl_chat_message_image WHERE message_id=?",
+                Long.class, 3160L)).isEqualTo(fixture.imageId());
+    }
+
+    @Test
     void blocked_first_processing_leaves_no_partial_message() {
         new TransactionTemplate(transactionManager).executeWithoutResult(status -> entityManager.persist(
                 MemberBlockJpaEntity.builder().blocker(entityManager.getReference(MemberJpaEntity.class, fixture.buyerId()))
@@ -898,5 +929,5 @@ class ChatMessageIdempotencyIntegrationTest {
         return new ActorContext(fixture.sellerId(), ActorContext.Role.ROLE_USER);
     }
 
-    private record Fixture(Long buyerId, Long sellerId, Long roomId, Long imageId) { }
+    private record Fixture(Long buyerId, Long sellerId, Long roomId, Long imageId, Long outsiderId, Long sellerImageId) { }
 }

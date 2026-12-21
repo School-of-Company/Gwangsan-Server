@@ -30,13 +30,13 @@ class ChatSupportBridgesTest {
         @DisplayName("it_모두 있으면 ID→URL 을, 하나라도 없으면 기존 ImageNotFoundException 을 낸다")
         void it_requires_all_images() {
             ImageQuery images = mock(ImageQuery.class);
-            when(images.getAllByIds(List.of(11L, 11L)))
+            when(images.getAllUploadedBy(List.of(11L, 11L), 1L))
                     .thenReturn(List.of(new ImageSummary(11L, "u11"), new ImageSummary(11L, "u11")));
-            when(images.getAllByIds(List.of(11L, 12L))).thenThrow(new ImageNotFoundException());
+            when(images.getAllUploadedBy(List.of(11L, 12L), 1L)).thenThrow(new ImageNotFoundException());
             ChatImageBridge bridge = new ChatImageBridge(images);
 
-            assertThat(bridge.requireImageUrls(List.of(11L, 11L))).containsExactlyEntriesOf(Map.of(11L, "u11"));
-            assertThatThrownBy(() -> bridge.requireImageUrls(List.of(11L, 12L))).isInstanceOf(ImageNotFoundException.class);
+            assertThat(bridge.requireImageUrls(List.of(11L, 11L), 1L)).containsExactlyEntriesOf(Map.of(11L, "u11"));
+            assertThatThrownBy(() -> bridge.requireImageUrls(List.of(11L, 12L), 1L)).isInstanceOf(ImageNotFoundException.class);
         }
     }
 
