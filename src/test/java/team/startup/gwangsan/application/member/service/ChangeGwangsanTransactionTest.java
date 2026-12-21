@@ -58,7 +58,7 @@ class ChangeGwangsanTransactionTest {
 
         @Bean
         ManageMemberService manageMemberService() {
-            return new ManageMemberService(LOAD, SAVE);
+            return new ManageMemberService(LOAD, SAVE, phoneNumber -> { });
         }
     }
 

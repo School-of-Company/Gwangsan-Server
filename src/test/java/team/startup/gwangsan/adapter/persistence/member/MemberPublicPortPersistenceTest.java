@@ -46,6 +46,8 @@ class MemberPublicPortPersistenceTest {
     @Autowired private MemberSummaryQuery memberSummaryQuery;
     @Autowired private ManageMemberUseCase manageMemberUseCase;
     @Autowired private AddMemberLightUseCase addMemberLightUseCase;
+    @org.springframework.test.context.bean.override.mockito.MockitoBean
+    private team.startup.gwangsan.application.member.port.out.MemberSessionPort memberSessionPort;
 
     private DongJpaEntity dong;
     private DongJpaEntity otherDong;

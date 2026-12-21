@@ -5,6 +5,8 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.mock.web.MockFilterChain;
@@ -114,6 +116,23 @@ class JwtAuthenticationFilterTest {
             verify(memberRepository).findByPhoneNumber(PHONE_NUMBER);
         }
 
+        @ParameterizedTest
+        @EnumSource(value = MemberStatus.class, names = "ACTIVE", mode = EnumSource.Mode.EXCLUDE)
+        @DisplayName("it_활성 상태가 아닌 회원의 토큰이면 인증 없이 다음 필터로 전달한다")
+        void it_does_not_authenticate_inactive_member(MemberStatus status) throws Exception {
+            when(jwtProvider.validateAccessToken("access-token")).thenReturn(true);
+            when(jwtProvider.validateAndGetSubject("access-token")).thenReturn(PHONE_NUMBER);
+            when(memberRepository.findByPhoneNumber(PHONE_NUMBER)).thenReturn(Optional.of(member(status)));
+            MockHttpServletRequest request = new MockHttpServletRequest("GET", "/api/posts");
+            request.addHeader("Authorization", "Bearer access-token");
+            MockFilterChain chain = new MockFilterChain();
+
+            filter().doFilter(request, new MockHttpServletResponse(), chain);
+
+            assertThat(chain.getRequest()).isSameAs(request);
+            assertThat(SecurityContextHolder.getContext().getAuthentication()).isNull();
+        }
+
         @Test
         @DisplayName("it_검증에 실패한 Bearer 토큰이면 주체를 조회하지 않고 다음 필터로 전달한다")
         void it_does_not_load_a_principal_when_bearer_token_is_rejected() throws Exception {
@@ -151,13 +170,17 @@ class JwtAuthenticationFilterTest {
     }
 
     private MemberJpaEntity member() {
+        return member(MemberStatus.ACTIVE);
+    }
+
+    private MemberJpaEntity member(MemberStatus status) {
         return MemberJpaEntity.builder()
                 .name("회원")
                 .nickname("회원닉네임")
                 .phoneNumber(PHONE_NUMBER)
                 .password("password")
                 .role(MemberRole.ROLE_USER)
-                .status(MemberStatus.ACTIVE)
+                .status(status)
                 .build();
     }
 }

@@ -106,6 +106,8 @@ import static org.mockito.Mockito.doAnswer;
         ReportQueryService.class, SuspensionQueryService.class, DeleteMemberBlocksService.class, DeleteMemberSuspensionsService.class,
         // 선행 업무 공개 Port 실제 구현(bridge 연결 대상): member·post·image
         MemberAccountService.class, team.startup.gwangsan.application.member.service.ManageMemberService.class, MemberPersistenceAdapter.class,
+        team.startup.gwangsan.adapter.integration.member.MemberSessionBridge.class,
+        team.startup.gwangsan.application.auth.service.RevokeRefreshTokenService.class,
         ProductPublicQueryService.class, ProductPersistenceAdapter.class, ProductImagePersistenceAdapter.class,
         ImageQueryService.class, ImagePersistenceAdapter.class,
         ReportBlockSuspendBoundaryIntegrationTest.RecordedEvents.class})
@@ -120,6 +122,8 @@ class ReportBlockSuspendBoundaryIntegrationTest {
     @Autowired private SuspendMemberService suspendMemberService;
     @Autowired private ReleaseExpiredSuspensionsService releaseExpiredSuspensionsService;
     @Autowired private RecordedEvents events;
+    @org.springframework.test.context.bean.override.mockito.MockitoBean
+    private team.startup.gwangsan.application.auth.port.out.RefreshTokenPort refreshTokenPort;
     @Autowired private ReportQueryService reportQueryService;
     @Autowired private SuspensionQueryService suspensionQueryService;
     @Autowired private DeleteMemberBlocksService deleteMemberBlocksService;
@@ -274,6 +278,7 @@ class ReportBlockSuspendBoundaryIntegrationTest {
             assertThat(suspend.getMember().getId()).isEqualTo(target.getId());
             assertThat(suspend.getSuspendedUntil()).isEqualTo(suspend.getSuspendedAt().plusDays(3));
             assertThat(em.find(MemberJpaEntity.class, target.getId()).getStatus()).isEqualTo(MemberStatus.SUSPENDED);
+            org.mockito.Mockito.verify(refreshTokenPort).deleteByPhoneNumber(target.getPhoneNumber());
             assertThat(events.published).containsExactly(new CreateAlertEvent(77L, target.getId(),
                     team.startup.gwangsan.domain.alert.model.AlertType.REPORT, suspend.getId()));
 
