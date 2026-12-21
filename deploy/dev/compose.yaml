@@ -1,4 +1,4 @@
-# 학교 서버(Gwangsan-Dev VM) dev 인프라: MariaDB + Redis.
+# 학교 서버(Gwangsan-Dev VM) dev 인프라: MariaDB + Redis + 경로 프록시(Caddy).
 # 앱 컨테이너(gwangsan-api, gwangsan-chat)는 cd-dev.yml 이 scripts/release/deploy-container.sh 로 띄우고
 # 같은 gwangsan-dev 네트워크에 붙인다. DB/Redis 포트는 호스트에 열지 않는다.
 # 실행: cd /opt/gwangsan && docker compose up -d   (bootstrap.sh 가 처음 한 번 해 준다)
@@ -22,6 +22,14 @@ services:
     command: ["redis-server", "--appendonly", "yes"]
     volumes:
       - redis-data:/data
+
+  proxy:
+    image: caddy:2.10
+    restart: unless-stopped
+    ports:
+      - "8000:80"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
 
 volumes:
   mariadb-data:
