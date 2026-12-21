@@ -96,6 +96,24 @@ class ProductReservationRepositoryTest {
                 .doesNotContain(reservation.getId());
     }
 
+    @Test
+    void reservationWithoutScheduleIsSavedAndNeverDueForReminder() {
+        MemberJpaEntity seller = createMember("unscheduled-seller", "010-2002-0001");
+        MemberJpaEntity buyer = createMember("unscheduled-buyer", "010-2002-0002");
+        Product product = createProduct(seller);
+        LocalDateTime now = LocalDateTime.now(ZoneId.of("Asia/Seoul"));
+        ProductReservation reservation = productReservationRepository.save(ProductReservation.builder()
+                .product(product).reserver(buyer).status(ReservationStatus.PENDING)
+                .placeName("광산구청").address("광주 광산구").latitude(35.1).longitude(126.7).build());
+        em.flush();
+        em.clear();
+
+        assertThat(productReservationRepository.findById(reservation.getId()).orElseThrow().getScheduledAt())
+                .isNull();
+        assertThat(productReservationRepository.findDueReminderIds(now.plusYears(1), now.plusYears(1)))
+                .doesNotContain(reservation.getId());
+    }
+
     @Nested
     @DisplayName("같은 상품의 예약을 반복 취소할 때")
     class Describe_repeated_cancel {

@@ -45,11 +45,13 @@ public class ProductReservation {
 
     /**
      * 약속이 30분 이내면 30분 전 알림을 보낼 시점이 지났으므로 보낸 것으로 표시한다.
+     * 약속 일시는 선택값이며, 없으면 알림 기한도 없다.
      */
     public static ProductReservation reserve(Long productId, Long reserverId, LocalDateTime scheduledAt,
                                              String placeName, String address, Double latitude, Double longitude,
                                              LocalDateTime now) {
-        LocalDateTime reminder30 = scheduledAt.isAfter(now.plusMinutes(REMINDER_BEFORE_MINUTES)) ? null : now;
+        LocalDateTime reminder30 = scheduledAt == null
+                || scheduledAt.isAfter(now.plusMinutes(REMINDER_BEFORE_MINUTES)) ? null : now;
         return new ProductReservation(null, productId, reserverId, ReservationStatus.PENDING, scheduledAt,
                 placeName, address, latitude, longitude, reminder30, null);
     }
@@ -78,11 +80,12 @@ public class ProductReservation {
     }
 
     public boolean isReminder30Due(LocalDateTime now) {
-        return reminder30SentAt == null && !now.isBefore(scheduledAt.minusMinutes(REMINDER_BEFORE_MINUTES));
+        return scheduledAt != null && reminder30SentAt == null
+                && !now.isBefore(scheduledAt.minusMinutes(REMINDER_BEFORE_MINUTES));
     }
 
     public boolean isReminderAtDue(LocalDateTime now) {
-        return reminderAtSentAt == null && !now.isBefore(scheduledAt);
+        return scheduledAt != null && reminderAtSentAt == null && !now.isBefore(scheduledAt);
     }
 
     public void markReminder30Sent(LocalDateTime sentAt) {
