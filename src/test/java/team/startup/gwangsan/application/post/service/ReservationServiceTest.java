@@ -108,6 +108,23 @@ class ReservationServiceTest {
         }
 
         @Test
+        @DisplayName("약속 일시가 없어도 예약을 저장하고 상품을 RESERVATION 으로 바꾼다")
+        void it_reserves_without_schedule() {
+            Product product = product(ProductStatus.ONGOING);
+            when(productPort.lockActive(7L)).thenReturn(Optional.of(product));
+            when(chatPort.findRoom(9L)).thenReturn(Optional.of(new ChatRoomView(9L, 7L, BUYER, SELLER)));
+
+            service().execute(command(SELLER, null));
+
+            ArgumentCaptor<ProductReservation> saved = ArgumentCaptor.forClass(ProductReservation.class);
+            verify(reservationPort).save(saved.capture());
+            verify(tradeStatusPort).publishChanged(9L, 7L, BUYER, SELLER);
+            assertThat(saved.getValue().getScheduledAt()).isNull();
+            assertThat(saved.getValue().getReminder30SentAt()).isNull();
+            assertThat(product.getStatus()).isEqualTo(ProductStatus.RESERVATION);
+        }
+
+        @Test
         @DisplayName("작성자가 방의 구매자면 판매자를 예약자로 하고, 30분 이내 약속은 30분 전 알림을 보낸 것으로 저장한다")
         void it_uses_other_participant_and_marks_near_reminder() {
             when(productPort.lockActive(7L)).thenReturn(Optional.of(product(ProductStatus.ONGOING)));

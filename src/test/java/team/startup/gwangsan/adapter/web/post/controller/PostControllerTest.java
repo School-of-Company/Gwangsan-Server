@@ -312,6 +312,29 @@ class PostControllerTest {
         }
 
         @Test
+        void it_binds_reservation_without_schedule() throws Exception {
+            mvc.perform(patch("/api/post/reservation/7")
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("""
+                                    {"roomId":8,"placeName":"광산구청","address":"광주 광산구","latitude":35.139,"longitude":126.793}
+                                    """))
+                    .andExpect(status().isOk());
+
+            verify(reservationProductService).execute(new ReserveProductCommand(ACTOR, 7L, 8L,
+                    null, "광산구청", "광주 광산구", 35.139, 126.793));
+        }
+
+        @Test
+        void it_still_requires_reservation_place() throws Exception {
+            mvc.perform(patch("/api/post/reservation/7")
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"roomId\":8,\"scheduledAt\":\"2026-01-02T03:04:05\"}"))
+                    .andExpect(status().isBadRequest());
+
+            verifyNoInteractions(reservationProductService);
+        }
+
+        @Test
         void it_deletes_product_with_no_content() throws Exception {
             mvc.perform(delete("/api/post/7"))
                     .andExpect(status().isNoContent()).andExpect(content().string(""));

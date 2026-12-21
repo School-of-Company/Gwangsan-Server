@@ -40,6 +40,20 @@ class ProductReservationTest {
             assertThat(reservation.getStatus()).isEqualTo(ReservationStatus.PENDING);
             assertThat(reservation.getReserverId()).isEqualTo(20L);
         }
+
+        @Test
+        @DisplayName("약속 일시 없이도 예약하며, 알림은 표시하지 않고 기한도 오지 않는다")
+        void it_reserves_without_schedule() {
+            ProductReservation reservation = reserve(null);
+
+            assertThat(reservation.getStatus()).isEqualTo(ReservationStatus.PENDING);
+            assertThat(reservation.getScheduledAt()).isNull();
+            assertThat(reservation.getPlaceName()).isEqualTo("광산구청");
+            assertThat(reservation.getReminder30SentAt()).isNull();
+            assertThat(reservation.getReminderAtSentAt()).isNull();
+            assertThat(reservation.isReminder30Due(NOW.plusYears(1))).isFalse();
+            assertThat(reservation.isReminderAtDue(NOW.plusYears(1))).isFalse();
+        }
     }
 
     @Nested
