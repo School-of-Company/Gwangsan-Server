@@ -2,6 +2,8 @@ package team.startup.gwangsan.application.post.service;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
@@ -20,6 +22,7 @@ import team.startup.gwangsan.domain.post.model.Type;
 import team.startup.gwangsan.domain.post.exception.ForbiddenProductException;
 import team.startup.gwangsan.domain.post.exception.InappropriateContentException;
 import team.startup.gwangsan.domain.post.exception.NotFoundProductException;
+import team.startup.gwangsan.domain.post.exception.ProductNotEditableException;
 import team.startup.gwangsan.domain.post.exception.ObjectRequiredImageException;
 import team.startup.gwangsan.domain.post.exception.ReservedProductDeletionException;
 import team.startup.gwangsan.domain.post.model.Product;
@@ -109,10 +112,10 @@ class ProductCommandServiceTest {
         }
 
         @Test
-        @DisplayName("작성자의 게시글을 ONGOING 으로 저장하고 이미지 교체 후 끊긴 이미지 정리를 요청한다")
+        @DisplayName("잠근 작성자의 진행 중 게시글을 저장하고 이미지 교체 후 끊긴 이미지 정리를 요청한다")
         void it_updates_and_requests_cleanup() {
-            Product product = product(10L, ProductStatus.RESERVATION);
-            when(productPort.findActive(7L)).thenReturn(Optional.of(product));
+            Product product = product(10L, ProductStatus.ONGOING);
+            when(productPort.lockActive(7L)).thenReturn(Optional.of(product));
             when(productImagePort.replaceImages(7L, List.of(4L))).thenReturn(Set.of(3L));
 
             service().execute(new UpdateProductCommand(10L, 7L, Type.SERVICE, Mode.RECEIVER, "새 제목", "새 설명",
@@ -125,19 +128,36 @@ class ProductCommandServiceTest {
             order.verify(imageAssetPort).requestUnusedCleanup(7L, Set.of(3L));
             assertThat(product.getStatus()).isEqualTo(ProductStatus.ONGOING);
             assertThat(product.getTitle()).isEqualTo("새 제목");
+            verify(productPort, never()).findActive(any());
         }
 
         @Test
         @DisplayName("없는 게시글은 NotFoundProductException, 비작성자는 ForbiddenProductException 이며 저장하지 않는다")
         void it_rejects_missing_or_foreign_product() {
-            when(productPort.findActive(7L)).thenReturn(Optional.empty());
+            when(productPort.lockActive(7L)).thenReturn(Optional.empty());
             assertThatThrownBy(() -> service().execute(new UpdateProductCommand(10L, 7L, Type.SERVICE, Mode.GIVER,
                     "t", "d", 1, List.of()))).isInstanceOf(NotFoundProductException.class);
 
-            when(productPort.findActive(7L)).thenReturn(Optional.of(product(99L, ProductStatus.ONGOING)));
+            when(productPort.lockActive(7L)).thenReturn(Optional.of(product(99L, ProductStatus.ONGOING)));
             assertThatThrownBy(() -> service().execute(new UpdateProductCommand(10L, 7L, Type.SERVICE, Mode.GIVER,
                     "t", "d", 1, List.of()))).isInstanceOf(ForbiddenProductException.class);
 
+            verify(productPort, never()).save(any());
+            verifyNoInteractions(productImagePort, imageAssetPort);
+        }
+
+        @ParameterizedTest
+        @EnumSource(value = ProductStatus.class, names = {"RESERVATION", "COMPLETED"})
+        @DisplayName("예약 중이거나 거래가 완료된 게시글은 ProductNotEditableException 이며 저장하지 않는다")
+        void it_rejects_reserved_or_completed_product(ProductStatus status) {
+            Product product = product(10L, status);
+            when(productPort.lockActive(7L)).thenReturn(Optional.of(product));
+
+            assertThatThrownBy(() -> service().execute(new UpdateProductCommand(10L, 7L, Type.OBJECT, Mode.GIVER,
+                    "t", "d", 1_000_000, List.of(4L)))).isInstanceOf(ProductNotEditableException.class);
+
+            assertThat(product.getStatus()).isEqualTo(status);
+            assertThat(product.getGwangsan()).isEqualTo(5000);
             verify(productPort, never()).save(any());
             verifyNoInteractions(productImagePort, imageAssetPort);
         }

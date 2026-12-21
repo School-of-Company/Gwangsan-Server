@@ -8,6 +8,7 @@ import team.startup.gwangsan.domain.post.exception.ForbiddenProductException;
 import team.startup.gwangsan.domain.post.exception.InvalidProductGwangsanException;
 import team.startup.gwangsan.domain.post.exception.ObjectRequiredImageException;
 import team.startup.gwangsan.domain.post.exception.ProductAlreadyReservationException;
+import team.startup.gwangsan.domain.post.exception.ProductNotEditableException;
 import team.startup.gwangsan.domain.post.exception.ProductNotOngoingException;
 import team.startup.gwangsan.domain.post.exception.ReservedProductDeletionException;
 
@@ -51,18 +52,20 @@ public class Product {
     }
 
     /**
-     * 기존 동작대로 수정하면 상태가 ONGOING 으로 돌아간다.
+     * 진행 중인 게시글만 수정한다. 예약·완료 후에는 거래 상대가 합의한 조건(광산 포함)이 바뀌지 않아야 한다.
      */
     public void update(Long actorId, Type type, Mode mode, String title, String description,
                        Integer gwangsan, List<Long> imageIds) {
         requireAuthor(actorId);
+        if (status != ProductStatus.ONGOING) {
+            throw new ProductNotEditableException();
+        }
         requireValidGwangsan(gwangsan);
         this.type = type;
         this.mode = mode;
         this.title = title;
         this.description = description;
         this.gwangsan = gwangsan;
-        this.status = ProductStatus.ONGOING;
         requireImageIfObjectGiver(type, mode, imageIds);
     }
 
