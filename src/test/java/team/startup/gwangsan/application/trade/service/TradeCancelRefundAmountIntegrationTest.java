@@ -79,6 +79,7 @@ class TradeCancelRefundAmountIntegrationTest {
 
     @MockitoBean private DeviceTokenRepository deviceTokenRepository;
     @MockitoBean private ProductImageAssetPort productImageAssetPort;
+    @MockitoBean private team.startup.gwangsan.application.post.port.out.TradeStatusPort postTradeStatusPort;
 
     @Autowired private RequestTradeCompletionService requestTradeCompletionService;
     @Autowired private UpdateProductService updateProductService;

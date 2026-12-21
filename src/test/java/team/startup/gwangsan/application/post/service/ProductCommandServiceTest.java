@@ -16,6 +16,7 @@ import team.startup.gwangsan.application.post.port.out.ContentModerationPort;
 import team.startup.gwangsan.application.post.port.out.ProductImageAssetPort;
 import team.startup.gwangsan.application.post.port.out.ProductImagePort;
 import team.startup.gwangsan.application.post.port.out.ProductPort;
+import team.startup.gwangsan.application.post.port.out.TradeStatusPort;
 import team.startup.gwangsan.domain.post.model.Mode;
 import team.startup.gwangsan.domain.post.model.ProductStatus;
 import team.startup.gwangsan.domain.post.model.Type;
@@ -48,6 +49,7 @@ class ProductCommandServiceTest {
     @Mock ProductImagePort productImagePort;
     @Mock ProductImageAssetPort imageAssetPort;
     @Mock ContentModerationPort moderationPort;
+    @Mock TradeStatusPort tradeStatusPort;
 
     private static Product product(Long authorId, ProductStatus status) {
         return new Product(7L, authorId, Type.OBJECT, Mode.GIVER, "제목", "설명", 5000, status);
@@ -108,7 +110,7 @@ class ProductCommandServiceTest {
     class Describe_update {
 
         private UpdateProductService service() {
-            return new UpdateProductService(productPort, productImagePort, imageAssetPort);
+            return new UpdateProductService(productPort, productImagePort, imageAssetPort, tradeStatusPort);
         }
 
         @Test
@@ -160,6 +162,33 @@ class ProductCommandServiceTest {
             assertThat(product.getGwangsan()).isEqualTo(5000);
             verify(productPort, never()).save(any());
             verifyNoInteractions(productImagePort, imageAssetPort);
+        }
+
+        @Test
+        @DisplayName("거래 완료 요청이 대기 중이면 가격 변경은 ProductNotEditableException 이며 저장하지 않는다")
+        void it_rejects_price_change_with_pending_completion() {
+            Product product = product(10L, ProductStatus.ONGOING);
+            when(productPort.lockActive(7L)).thenReturn(Optional.of(product));
+            when(tradeStatusPort.hasPendingCompletion(7L)).thenReturn(true);
+
+            assertThatThrownBy(() -> service().execute(new UpdateProductCommand(10L, 7L, Type.OBJECT, Mode.GIVER,
+                    "제목", "설명", 9000, List.of(4L)))).isInstanceOf(ProductNotEditableException.class);
+
+            verify(productPort, never()).save(any());
+            verifyNoInteractions(productImagePort, imageAssetPort);
+        }
+
+        @Test
+        @DisplayName("거래 완료 요청이 대기 중이어도 가격·유형이 같으면 제목·설명은 수정한다")
+        void it_allows_text_edit_with_pending_completion() {
+            Product product = product(10L, ProductStatus.ONGOING);
+            when(productPort.lockActive(7L)).thenReturn(Optional.of(product));
+
+            service().execute(new UpdateProductCommand(10L, 7L, Type.OBJECT, Mode.GIVER,
+                    "새 제목", "새 설명", 5000, List.of(4L)));
+
+            verify(productPort).save(product);
+            verify(tradeStatusPort, never()).hasPendingCompletion(any());
         }
     }
 

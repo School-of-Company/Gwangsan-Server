@@ -93,6 +93,11 @@ public class TradeCompletePersistenceAdapter implements TradeCompletePort {
         tradeCompleteJpaRepository.deleteByProductAndStatus(product(productId), TradeStatus.PENDING);
     }
 
+    @Override
+    public boolean existsPending(long productId) {
+        return tradeCompleteJpaRepository.existsByProductIdAndStatus(productId, TradeStatus.PENDING);
+    }
+
     static TradeComplete toDomain(TradeCompleteJpaEntity e) {
         return new TradeComplete(e.getId(), e.getProduct().getId(), e.getBuyer().getId(), e.getSeller().getId(),
                 e.getStatus(), e.isRequestedBySeller(), e.getCreatedAt(), e.getCompletedAt());

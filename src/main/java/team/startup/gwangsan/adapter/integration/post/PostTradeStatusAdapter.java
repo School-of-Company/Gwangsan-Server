@@ -7,6 +7,7 @@ import team.startup.gwangsan.adapter.event.trade.TradeStatusChangedEvent;
 import team.startup.gwangsan.application.post.port.out.TradeStatusPort;
 import team.startup.gwangsan.application.trade.data.TradeStateKey;
 import team.startup.gwangsan.application.trade.data.TradeStateSnapshot;
+import team.startup.gwangsan.application.trade.port.in.PendingTradeCompletionQuery;
 import team.startup.gwangsan.application.trade.port.in.TradeStateQuery;
 
 /**
@@ -19,11 +20,17 @@ public class PostTradeStatusAdapter implements TradeStatusPort {
 
     private final TradeStateQuery tradeStateQuery;
     private final ApplicationEventPublisher eventPublisher;
+    private final PendingTradeCompletionQuery pendingTradeCompletionQuery;
 
     @Override
     public void publishChanged(Long roomId, Long productId, Long buyerId, Long sellerId) {
         TradeStateSnapshot state = tradeStateQuery.query(new TradeStateKey(productId, buyerId, sellerId));
         eventPublisher.publishEvent(new TradeStatusChangedEvent(roomId, productId, state.completed(), state.reserved(),
                 state.requestedBySeller(), state.requestedAt()));
+    }
+
+    @Override
+    public boolean hasPendingCompletion(Long productId) {
+        return pendingTradeCompletionQuery.existsPending(productId);
     }
 }
