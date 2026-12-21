@@ -14,8 +14,9 @@ spring:
       port: ${REDIS_PORT:6379}
 
 jwt:
-  accessSecret: ${JWT_ACCESS_SECRET:test-secret}
-  refreshSecret: test-refresh-secret
+  # 테스트 전용 값. 운영 비밀값과 무관하다.
+  accessSecret: test-access-secret-at-least-32-bytes
+  refreshSecret: test-refresh-secret-at-least-32-bytes
 
 sms:
   apiKey: dummy
