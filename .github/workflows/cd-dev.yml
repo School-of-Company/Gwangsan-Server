@@ -1,0 +1,68 @@
+name: Deploy API (dev)
+
+# develop push → 학교 서버 Gwangsan-Dev VM 의 self-hosted runner 에서 빌드·배포한다.
+# 이미지는 GHCR 에 올려 digest 로 고정하고, 운영과 같은 scripts/release/deploy-container.sh 로 교체·헬스체크·자동복구한다.
+# VM 준비: deploy/dev/bootstrap.sh (env 파일은 /opt/gwangsan/api.env)
+# 롤백: VM 에서 CONTAINER_NAME=gwangsan-container OBS_NETWORK=gwangsan-dev bash scripts/release/deploy-container.sh rollback
+on:
+  push:
+    branches: ["develop"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+concurrency:
+  group: deploy-dev-api
+  cancel-in-progress: true
+
+env:
+  IMAGE: ghcr.io/school-of-company/gwangsan-api-dev
+
+jobs:
+  deploy:
+    runs-on: [self-hosted, gwangsan-dev]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Build and push image
+        id: push
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ACTOR: ${{ github.actor }}
+        run: |
+          echo "$GH_TOKEN" | docker login ghcr.io -u "$ACTOR" --password-stdin
+          # 새 GHCR 패키지는 이 라벨로 레포에 연결돼야 GITHUB_TOKEN 으로 push 할 수 있다.
+          docker build --label "org.opencontainers.image.source=https://github.com/$GITHUB_REPOSITORY" -t "$IMAGE:$GITHUB_SHA" .
+          docker push "$IMAGE:$GITHUB_SHA"
+          echo "image_ref=$(docker inspect --format '{{index .RepoDigests 0}}' "$IMAGE:$GITHUB_SHA")" >> "$GITHUB_OUTPUT"
+
+      - name: Deploy
+        env:
+          IMAGE_REF: ${{ steps.push.outputs.image_ref }}
+          REGISTRY_LOGIN: "false"
+          ENV_FILE: /opt/gwangsan/api.env
+          OBS_NETWORK: gwangsan-dev
+          OTEL_ENABLED: "false" # dev 에는 Alloy 없음
+          DEPLOYMENT_ENVIRONMENT: dev
+        run: |
+          bash scripts/release/deploy-container.sh
+          docker update --restart unless-stopped gwangsan-container >/dev/null
+
+      - name: Clean up
+        if: always()
+        run: |
+          docker logout ghcr.io || true
+          # ponytail: 72h 지난 미사용 이미지만 정리. 디스크가 빠듯해지면 기간을 줄인다.
+          docker image prune -af --filter "until=72h" || true
+
+      - name: Discord notification
+        if: ${{ !cancelled() }}
+        env:
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+          STATUS: ${{ job.status }}
+        run: |
+          [ -n "$DISCORD_WEBHOOK_URL" ] || exit 0
+          if [ "$STATUS" = success ]; then msg="✅ [gwangsan-api] dev 배포 성공"; else msg="❌ [gwangsan-api] dev 배포 실패"; fi
+          curl -fsS -H "Content-Type: application/json" -X POST -d "{\"content\": \"$msg\"}" "$DISCORD_WEBHOOK_URL" || true

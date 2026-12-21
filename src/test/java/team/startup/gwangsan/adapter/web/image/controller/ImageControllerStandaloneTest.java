@@ -11,9 +11,12 @@ import team.startup.gwangsan.application.image.data.DeleteImageCommand;
 import team.startup.gwangsan.application.image.data.UploadImageResult;
 import team.startup.gwangsan.application.image.port.in.DeleteImageUseCase;
 import team.startup.gwangsan.application.image.port.in.UploadImageUseCase;
+import team.startup.gwangsan.domain.common.ActorContext;
+import team.startup.gwangsan.domain.image.exception.ImageDeleteForbiddenException;
 import team.startup.gwangsan.domain.image.exception.ImageNotFoundException;
 import team.startup.gwangsan.domain.image.exception.InappropriateImageException;
 import team.startup.gwangsan.infrastructure.web.GlobalExceptionHandler;
+import team.startup.gwangsan.support.FixedActorResolver;
 
 import java.util.Arrays;
 
@@ -25,6 +28,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 @DisplayName("이미지 API 독립 HTTP 계약")
 class ImageControllerStandaloneTest {
+    private static final ActorContext ACTOR = new ActorContext(7L, ActorContext.Role.ROLE_USER);
     private MockMvc mvc;
     private UploadImageUseCase uploadImageUseCase;
     private DeleteImageUseCase deleteImageUseCase;
@@ -35,6 +39,7 @@ class ImageControllerStandaloneTest {
         deleteImageUseCase = mock(DeleteImageUseCase.class);
         ImageController controller = new ImageController(uploadImageUseCase, deleteImageUseCase);
         mvc = MockMvcBuilders.standaloneSetup(controller)
+                .setCustomArgumentResolvers(new FixedActorResolver(ACTOR))
                 .setControllerAdvice(new GlobalExceptionHandler())
                 .build();
     }
@@ -53,7 +58,8 @@ class ImageControllerStandaloneTest {
                     .andExpect(jsonPath("$.imageUrl").value("cdn.example/image.png"));
 
             verify(uploadImageUseCase).execute(argThat(command ->
-                    command.fileName().equals("image.png") && Arrays.equals(command.content(), new byte[]{1, 2, 3})));
+                    command.fileName().equals("image.png") && Arrays.equals(command.content(), new byte[]{1, 2, 3})
+                            && command.uploaderId().equals(7L)));
         }
 
         @Test
@@ -75,16 +81,25 @@ class ImageControllerStandaloneTest {
             mvc.perform(delete("/api/image/12"))
                     .andExpect(status().isNoContent());
 
-            verify(deleteImageUseCase).execute(new DeleteImageCommand(12L));
+            verify(deleteImageUseCase).execute(new DeleteImageCommand(ACTOR, 12L));
         }
 
         @Test
         void it_converts_missing_image_to_not_found_response() throws Exception {
-            doThrow(new ImageNotFoundException()).when(deleteImageUseCase).execute(new DeleteImageCommand(12L));
+            doThrow(new ImageNotFoundException()).when(deleteImageUseCase).execute(new DeleteImageCommand(ACTOR, 12L));
 
             mvc.perform(delete("/api/image/12"))
                     .andExpect(status().isNotFound())
                     .andExpect(jsonPath("$.status").value(404));
+        }
+
+        @Test
+        void it_converts_delete_forbidden_to_forbidden_response() throws Exception {
+            doThrow(new ImageDeleteForbiddenException()).when(deleteImageUseCase).execute(new DeleteImageCommand(ACTOR, 12L));
+
+            mvc.perform(delete("/api/image/12"))
+                    .andExpect(status().isForbidden())
+                    .andExpect(jsonPath("$.status").value(403));
         }
     }
 }

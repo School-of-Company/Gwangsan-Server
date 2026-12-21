@@ -18,6 +18,7 @@ import team.startup.gwangsan.domain.auth.exception.PlaceNotFoundException;
 import team.startup.gwangsan.domain.common.ActorContext;
 import team.startup.gwangsan.domain.member.exception.NotFoundMemberDetailException;
 import team.startup.gwangsan.domain.member.exception.NotFoundMemberException;
+import team.startup.gwangsan.domain.member.model.GwangsanLedgerType;
 import team.startup.gwangsan.domain.member.model.MemberRole;
 import team.startup.gwangsan.domain.member.model.MemberStatus;
 
@@ -63,6 +64,20 @@ public class AdminMemberBridge implements AdminMemberPort {
     }
 
     @Override
+    public boolean isHeadAdmin(Long memberId) {
+        return memberAccountQuery.findById(memberId)
+                .filter(account -> account.role() == MemberRole.ROLE_HEAD_ADMIN)
+                .isPresent();
+    }
+
+    @Override
+    public boolean isPlaceAdmin(Long memberId) {
+        return memberAccountQuery.findById(memberId)
+                .filter(account -> account.role() == MemberRole.ROLE_PLACE_ADMIN)
+                .isPresent();
+    }
+
+    @Override
     public boolean isPendingMember(Long memberId) {
         return memberAccountQuery.findById(memberId)
                 .filter(account -> account.status() == MemberStatus.PENDING)
@@ -75,8 +90,13 @@ public class AdminMemberBridge implements AdminMemberPort {
     }
 
     @Override
-    public void plusGwangsan(Long memberId, int gwangsan) {
-        changeGwangsanUseCase.plus(memberId, gwangsan);
+    public void creditSignUpReward(Long memberId, int gwangsan) {
+        changeGwangsanUseCase.credit(memberId, gwangsan, GwangsanLedgerType.SIGNUP_REWARD, memberId);
+    }
+
+    @Override
+    public void creditRejoinRestore(Long memberId, int gwangsan) {
+        changeGwangsanUseCase.credit(memberId, gwangsan, GwangsanLedgerType.REJOIN_RESTORE, memberId);
     }
 
     @Override
@@ -85,6 +105,16 @@ public class AdminMemberBridge implements AdminMemberPort {
             placeQuery.findById(placeId).orElseThrow(PlaceNotFoundException::new);
         }
         manageMemberUseCase.changeRole(memberId, MemberRole.valueOf(role.name()), placeId);
+    }
+
+    @Override
+    public long countPlaceAdminsExcludingMember(Integer placeId, Long excludeMemberId) {
+        return memberSummaryQuery.countByPlaceAndRoleExcludingMember(placeId, MemberRole.ROLE_PLACE_ADMIN, excludeMemberId);
+    }
+
+    @Override
+    public void changeLocation(Long memberId, Integer dongId, Integer placeId) {
+        manageMemberUseCase.changeLocation(memberId, dongId, placeId);
     }
 
     @Override
@@ -106,10 +136,11 @@ public class AdminMemberBridge implements AdminMemberPort {
     }
 
     @Override
-    public Long rewardRecommender(Long recommenderId, int gwangsan) {
+    public Long rewardRecommender(Long recommenderId, Long newMemberId, int gwangsan) {
         // 기존과 같이 추천인 상세가 없으면 NotFoundMemberDetail. 회원 상세 ID 는 회원 ID 와 같다.
         MemberSummary recommender = withDetail(recommenderId).orElseThrow(NotFoundMemberDetailException::new);
-        changeGwangsanUseCase.plus(recommenderId, gwangsan);
+        // 원장 기준 ID 는 신규 회원 ID 다. 같은 가입 승인이 두 번 반영되면 유니크 키가 막는다.
+        changeGwangsanUseCase.credit(recommenderId, gwangsan, GwangsanLedgerType.RECOMMENDER_REWARD, newMemberId);
         return recommender.memberId();
     }
 

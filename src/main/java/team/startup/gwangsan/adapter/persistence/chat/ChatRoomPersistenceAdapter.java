@@ -62,6 +62,11 @@ public class ChatRoomPersistenceAdapter implements ChatRoomPort, ChatRoomListPor
         return rooms.findRoomsByMemberId(memberId);
     }
 
+    @Override
+    public List<Long> findVisibleRoomIds(Long memberId) {
+        return rooms.findRoomIdsByMemberId(memberId);
+    }
+
     // 조회 조건과 FK 값에만 쓰는 참조. 이미 같은 트랜잭션에 적재된 회원이면 그 인스턴스를 돌려준다.
     private MemberJpaEntity member(Long memberId) {
         return entityManager.getReference(MemberJpaEntity.class, memberId);

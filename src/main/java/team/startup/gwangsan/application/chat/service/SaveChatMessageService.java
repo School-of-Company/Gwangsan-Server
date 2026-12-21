@@ -33,8 +33,8 @@ public class SaveChatMessageService implements SaveChatMessageUseCase {
     private final ChatPushPort pushPort;
 
     /**
-     * 순서가 계약이다: 기존 메시지면 replay → 발신자/방 부재 → INSERT 선점 → 차단 검사(실패 시 INSERT 포함 rollback)
-     * → 이미지 링크 → 푸시. 차단은 INSERT 뒤에 보므로, 이미 커밋된 메시지의 재수신은 차단 이후에도 replay 된다.
+     * 순서가 계약이다: 기존 메시지면 replay → 발신자/방 부재·비참여 → INSERT 선점 → 차단 검사(실패 시 INSERT 포함 rollback)
+     * → 이미지 링크(발신자가 업로드한 이미지만) → 푸시. 차단은 INSERT 뒤에 보므로, 이미 커밋된 메시지의 재수신은 차단 이후에도 replay 된다.
      */
     @Override
     @Transactional
@@ -46,6 +46,10 @@ public class SaveChatMessageService implements SaveChatMessageUseCase {
             throw new NotFoundChatSenderException();
         }
         ChatRoom room = roomPort.load(command.roomId()).orElseThrow(NotFoundChatRoomException::new);
+        // 참여자가 아니면 방이 없는 것과 같이 처리한다 (조회·sendable API 와 동일 정책, 재시도 없이 DLQ).
+        if (!room.isParticipant(command.senderId())) {
+            throw new NotFoundChatRoomException();
+        }
         if (!messagePort.insertIfAbsent(command)) {
             return replay(command);
         }
@@ -57,10 +61,10 @@ public class SaveChatMessageService implements SaveChatMessageUseCase {
 
         List<ChatImage> images = List.of();
         if (command.messageType() == MessageType.IMAGE && command.imageIds() != null && !command.imageIds().isEmpty()) {
-            images = messagePort.linkImages(command.messageId(), command.imageIds());
+            images = messagePort.linkImages(command.messageId(), senderId, command.imageIds());
         }
         if (!recipientHidden && command.messageType() != MessageType.SYSTEM) {
-            pushPort.notifyNewMessage(recipientId, command.roomId());
+            pushPort.notifyNewMessage(command.messageId(), recipientId, command.roomId());
         }
         return new SavedChatMessage(command.messageId(), images, command.createdAt(), senderId, false);
     }

@@ -110,7 +110,8 @@ class PendingApprovalHttpContractTest {
                         adminAccountTokens, adminAccountTokens)),
                 mock(UpdateMemberStatusUseCase.class), mock(RejectAdminAlertUseCase.class),
                 mock(VerifySignUpUseCase.class), mock(DeleteAdminAlertUseCase.class),
-                mock(ApproveTradeCancelUseCase.class), mock(AdjustGwangsanUseCase.class)));
+                mock(ApproveTradeCancelUseCase.class), mock(AdjustGwangsanUseCase.class),
+                mock(UpdateMemberLocationUseCase.class)));
         context.refresh();
         baseUrl = "http://127.0.0.1:" + context.getWebServer().getPort();
     }

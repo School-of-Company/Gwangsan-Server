@@ -2,6 +2,9 @@ package team.startup.gwangsan.infrastructure.security;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
+import org.springframework.boot.actuate.autoconfigure.security.servlet.EndpointRequest;
+import org.springframework.boot.actuate.health.HealthEndpoint;
+import org.springframework.boot.actuate.metrics.export.prometheus.PrometheusScrapeEndpoint;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
@@ -120,15 +123,19 @@ public class SecurityConfig {
                                 // member
                                 .requestMatchers(HttpMethod.GET, "/api/member").authenticated()
                                 .requestMatchers(HttpMethod.PATCH, "/api/member").authenticated()
+                                .requestMatchers(HttpMethod.PATCH, "/api/member/dong").authenticated()
                                 .requestMatchers(HttpMethod.GET, "/api/member/{memberId}").authenticated()
                                 .requestMatchers(HttpMethod.GET, "/api/member/all")
                                 .hasAnyAuthority(MemberRole.ROLE_PLACE_ADMIN.name(), MemberRole.ROLE_HEAD_ADMIN.name())
 
                                 // report
+                                .requestMatchers("/api/feedback", "/api/feedback/**").authenticated()
                                 .requestMatchers(HttpMethod.POST, "/api/report").authenticated()
 
                                 // health
                                 .requestMatchers(HttpMethod.GET, "/api/health").permitAll()
+                                // actuator: management 포트(9091, 비공개)에서 온 요청만 매칭된다. API 포트에는 actuator 가 없다.
+                                .requestMatchers(EndpointRequest.to(HealthEndpoint.class, PrometheusScrapeEndpoint.class)).permitAll()
                                 .requestMatchers(HttpMethod.GET, "/api/app/version").permitAll()
 
                                 // suspend

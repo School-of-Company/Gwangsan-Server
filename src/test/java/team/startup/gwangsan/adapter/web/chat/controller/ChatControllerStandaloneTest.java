@@ -23,6 +23,7 @@ import team.startup.gwangsan.application.chat.data.ChatRoomSummary;
 import team.startup.gwangsan.application.chat.data.LoadChatRoomMessagesCommand;
 import team.startup.gwangsan.application.chat.data.UpdatedChatMessage;
 import team.startup.gwangsan.application.chat.port.in.ChatRoomIdQuery;
+import team.startup.gwangsan.application.chat.port.in.ChatRoomIdsQuery;
 import team.startup.gwangsan.application.chat.port.in.ChatRoomListQuery;
 import team.startup.gwangsan.application.chat.port.in.CreateChatRoomUseCase;
 import team.startup.gwangsan.application.chat.port.in.DeleteChatMessageUseCase;
@@ -75,6 +76,7 @@ class ChatControllerStandaloneTest {
     private LoadChatRoomMessagesUseCase loadMessages;
     private ReadChatMessagesUseCase readMessages;
     private ChatRoomListQuery roomList;
+    private ChatRoomIdsQuery roomIds;
     private ChatRoomIdQuery roomId;
     private HideChatRoomUseCase hideRoom;
     private UpdateChatMessageUseCase updateMessage;
@@ -86,11 +88,12 @@ class ChatControllerStandaloneTest {
         loadMessages = mock(LoadChatRoomMessagesUseCase.class);
         readMessages = mock(ReadChatMessagesUseCase.class);
         roomList = mock(ChatRoomListQuery.class);
+        roomIds = mock(ChatRoomIdsQuery.class);
         roomId = mock(ChatRoomIdQuery.class);
         hideRoom = mock(HideChatRoomUseCase.class);
         updateMessage = mock(UpdateChatMessageUseCase.class);
         deleteMessage = mock(DeleteChatMessageUseCase.class);
-        ChatController controller = new ChatController(createChatRoom, loadMessages, readMessages, roomList, roomId,
+        ChatController controller = new ChatController(createChatRoom, loadMessages, readMessages, roomList, roomIds, roomId,
                 hideRoom, mock(ValidateChatSendableQuery.class), updateMessage, deleteMessage);
         mvc = MockMvcBuilders.standaloneSetup(controller)
                 .setCustomArgumentResolvers(FIXED_ACTOR)
@@ -168,7 +171,7 @@ class ChatControllerStandaloneTest {
                     .andExpect(jsonPath("$.product.isReserved").value(false))
                     .andExpect(jsonPath("$.product.isDeleted").value(false))
                     .andExpect(jsonPath("$.product.createdAt").doesNotExist())
-                    .andExpect(jsonPath("$.messages[0].messageId").value(9))
+                    .andExpect(jsonPath("$.messages[0].messageId").value("9"))
                     .andExpect(jsonPath("$.messages[0].messageType").value("IMAGE"))
                     .andExpect(jsonPath("$.messages[0].images[0].imageId").value(3))
                     .andExpect(jsonPath("$.messages[0].senderNickname").value("닉"))
@@ -190,6 +193,16 @@ class ChatControllerStandaloneTest {
 
             verify(readMessages).execute(ACTOR, 12L, 33L);
         }
+
+        @Test
+        void it_binds_string_last_message_id_without_precision_loss() throws Exception {
+            mvc.perform(patch("/api/chat/read")
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"roomId\":12,\"lastMessageId\":\"390793646921744384\"}"))
+                    .andExpect(status().isOk());
+
+            verify(readMessages).execute(ACTOR, 12L, 390793646921744384L);
+        }
     }
 
     @Nested
@@ -206,12 +219,34 @@ class ChatControllerStandaloneTest {
                     .andExpect(jsonPath("$[0].roomId").value(2))
                     .andExpect(jsonPath("$[0].member.memberId").value(3))
                     .andExpect(jsonPath("$[0].member.nickname").value("상대"))
-                    .andExpect(jsonPath("$[0].messageId").value(9))
+                    .andExpect(jsonPath("$[0].messageId").value("9"))
                     .andExpect(jsonPath("$[0].lastMessageType").value("TEXT"))
                     .andExpect(jsonPath("$[0].unreadMessageCount").value(1))
                     .andExpect(jsonPath("$[0].product.productId").value(10))
                     .andExpect(jsonPath("$[0].product.isDeleted").value(true))
                     .andExpect(jsonPath("$[0].product.images").isEmpty());
+        }
+
+        @Test
+        void it_returns_participating_room_ids_as_number_array() throws Exception {
+            when(roomIds.query(ACTOR)).thenReturn(List.of(2L, 5L));
+
+            mvc.perform(get("/api/chat/rooms/ids"))
+                    .andExpect(status().isOk())
+                    .andExpect(content().json("[2,5]", true));
+
+            verify(roomIds).query(ACTOR);
+        }
+
+        @Test
+        void it_returns_empty_array_when_no_participating_rooms() throws Exception {
+            when(roomIds.query(ACTOR)).thenReturn(List.of());
+
+            mvc.perform(get("/api/chat/rooms/ids"))
+                    .andExpect(status().isOk())
+                    .andExpect(content().json("[]", true));
+
+            verify(roomIds).query(ACTOR);
         }
 
         @Test
@@ -250,7 +285,7 @@ class ChatControllerStandaloneTest {
 
             mvc.perform(patch("/api/chat/message/9").contentType(MediaType.APPLICATION_JSON).content("{\"content\":\"수정\"}"))
                     .andExpect(status().isOk())
-                    .andExpect(jsonPath("$.messageId").value(9))
+                    .andExpect(jsonPath("$.messageId").value("9"))
                     .andExpect(jsonPath("$.roomId").value(7))
                     .andExpect(jsonPath("$.content").value("수정"))
                     .andExpect(jsonPath("$.editedAt").exists());

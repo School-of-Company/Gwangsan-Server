@@ -1,6 +1,7 @@
 package team.startup.gwangsan.application.member.port.in;
 
 import team.startup.gwangsan.application.member.data.MemberSummary;
+import team.startup.gwangsan.domain.member.model.MemberRole;
 
 import java.util.Collection;
 import java.util.List;
@@ -16,4 +17,7 @@ public interface MemberSummaryQuery {
 
     /** 지점에 속한 회원(상세 기준) ID. */
     List<Long> findMemberIdsInPlace(Integer placeId);
+
+    /** 지점에 속한 특정 역할의 회원(탈퇴 제외, 대상 회원 제외) 수. */
+    long countByPlaceAndRoleExcludingMember(Integer placeId, MemberRole role, Long excludeMemberId);
 }

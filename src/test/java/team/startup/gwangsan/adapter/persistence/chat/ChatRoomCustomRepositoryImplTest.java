@@ -277,6 +277,71 @@ class ChatRoomCustomRepositoryImplTest {
     }
 
     @Nested
+    @DisplayName("findRoomIdsByMemberId()는")
+    class Describe_findRoomIdsByMemberId {
+
+        @Test
+        @DisplayName("구매자·판매자로 참여 중인 활성·미숨김 방 ID만 단일 쿼리로 반환하고 findRoomsByMemberId와 동일한 방 집합을 돌려준다")
+        void it_returns_visible_active_room_ids_in_a_single_query() {
+            MemberJpaEntity me = createMember("ids-me", "010-4001-0001");
+            MemberJpaEntity other = createMember("ids-other", "010-4001-0002");
+            MemberJpaEntity third = createMember("ids-third", "010-4001-0003");
+
+            ChatRoomJpaEntity asBuyer = createRoom(me, other, createProduct(other));
+            ChatRoomJpaEntity asSeller = createRoom(other, me, createProduct(me));
+            createRoom(false, me, other, createProduct(other)); // 비활성 방
+            ChatRoomJpaEntity hiddenByMeAsBuyer = createRoom(me, other, createProduct(other));
+            hiddenByMeAsBuyer.updateHiddenState(LocalDateTime.of(2024, 1, 1, 0, 0), null);
+            ChatRoomJpaEntity hiddenByMeAsSeller = createRoom(other, me, createProduct(me));
+            hiddenByMeAsSeller.updateHiddenState(null, LocalDateTime.of(2024, 1, 1, 0, 0));
+            ChatRoomJpaEntity hiddenByOtherOnly = createRoom(me, other, createProduct(other));
+            hiddenByOtherOnly.updateHiddenState(null, LocalDateTime.of(2024, 1, 1, 0, 0));
+            createRoom(other, third, createProduct(third)); // 미참여 방
+
+            createMessage(401L, asBuyer, other, "메시지", LocalDateTime.of(2024, 1, 1, 10, 0));
+
+            em.flush();
+            em.clear();
+
+            var statistics = em.getEntityManager().getEntityManagerFactory()
+                    .unwrap(SessionFactory.class).getStatistics();
+            boolean wasEnabled = statistics.isStatisticsEnabled();
+            statistics.setStatisticsEnabled(true);
+            statistics.clear();
+            List<Long> roomIds;
+            long statementCount;
+            try {
+                roomIds = repository.findRoomIdsByMemberId(me.getId());
+                statementCount = statistics.getPrepareStatementCount();
+            } finally {
+                statistics.setStatisticsEnabled(wasEnabled);
+            }
+
+            assertThat(statementCount).isEqualTo(1L);
+            assertThat(roomIds).containsExactlyInAnyOrder(asBuyer.getId(), asSeller.getId(), hiddenByOtherOnly.getId());
+
+            List<Long> fromFindRooms = repository.findRoomsByMemberId(me.getId()).stream()
+                    .map(ChatRoomListRow::roomId)
+                    .toList();
+            assertThat(roomIds).containsExactlyInAnyOrderElementsOf(fromFindRooms);
+        }
+
+        @Test
+        @DisplayName("참여 중인 활성·미숨김 방이 없으면 빈 목록을 반환한다")
+        void it_returns_empty_when_member_has_no_visible_active_rooms() {
+            MemberJpaEntity buyer = createMember("ids-buyer", "010-4002-0001");
+            MemberJpaEntity seller = createMember("ids-seller", "010-4002-0002");
+            MemberJpaEntity outsider = createMember("ids-outsider", "010-4002-0003");
+            createRoom(buyer, seller, createProduct(seller));
+
+            em.flush();
+            em.clear();
+
+            assertThat(repository.findRoomIdsByMemberId(outsider.getId())).isEmpty();
+        }
+    }
+
+    @Nested
     @DisplayName("toLatestMessageDto()는")
     class Describe_toLatestMessageDto {
 

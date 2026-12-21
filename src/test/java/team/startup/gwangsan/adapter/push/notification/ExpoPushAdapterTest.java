@@ -41,6 +41,19 @@ class ExpoPushAdapterTest {
     private static final String T2 = "ExponentPushToken[bbb]";
     private static final PushMessage CHAT = PushMessage.byType(NotificationType.CHATTING, 5L);
 
+    @Test
+    @DisplayName("문의 답변 푸시는 feedbackId와 알림 유형을 실제 HTTP data로 전송한다")
+    void it_sends_feedback_navigation_data() {
+        respond(200, ok(1));
+        assertThat(adapter.send(PushMessage.byType(NotificationType.FEEDBACK_ANSWER, 449L), List.of(T1)))
+                .isEqualTo(PushOutcome.SENT);
+        var data = JsonParser.parseString(requests.getFirst()).getAsJsonArray().get(0)
+                .getAsJsonObject().getAsJsonObject("data");
+        assertThat(data.get("alertType").getAsString()).isEqualTo("FEEDBACK_ANSWER");
+        assertThat(data.get("feedbackId").getAsString()).isEqualTo("449");
+        assertThat(data.get("sourceId").getAsString()).isEqualTo("449");
+    }
+
     private HttpServer server;
     private final Deque<int[]> statuses = new ArrayDeque<>();
     private final Deque<String> bodies = new ArrayDeque<>();
@@ -125,7 +138,23 @@ class ExpoPushAdapterTest {
             assertThat(first.get("body").getAsString()).isEqualTo("새로운 메세지가 도착했습니다.");
             assertThat(first.get("sound").getAsString()).isEqualTo("default");
             assertThat(first.getAsJsonObject("data").get("roomId").getAsString()).isEqualTo("5");
+            assertThat(first.has("tag")).isFalse();
+            assertThat(first.has("collapseId")).isFalse();
             assertThat(sentTokens(0)).as("중복·비Expo 토큰 제외").containsExactly(T1, T2);
+        }
+
+        @Test
+        @DisplayName("collapseKey 가 있으면 Android tag 와 iOS collapseId 를 함께 전송한다")
+        void it_sends_collapse_key_as_tag_and_collapse_id() {
+            respond(200, ok(1));
+            PushMessage chatWithCollapseKey = PushMessage.chatting(5L, 777L);
+
+            assertThat(adapter.send(chatWithCollapseKey, List.of(T1))).isEqualTo(PushOutcome.SENT);
+
+            var first = JsonParser.parseString(requests.getFirst()).getAsJsonArray().get(0).getAsJsonObject();
+            assertThat(first.get("tag").getAsString()).isEqualTo("777");
+            assertThat(first.get("collapseId").getAsString()).isEqualTo("777");
+            assertThat(first.getAsJsonObject("data").get("roomId").getAsString()).isEqualTo("5");
         }
 
         @Test
@@ -164,16 +193,16 @@ class ExpoPushAdapterTest {
             respond(500, "e");
             respond(500, "e");
 
-            assertThat(adapter.send(CHAT, List.of(T1))).isEqualTo(PushOutcome.FAILED);
+            assertThat(adapter.send(CHAT, List.of(T1))).isEqualTo(PushOutcome.TRANSIENT_FAILED);
             assertThat(requests).hasSize(3);
         }
 
         @Test
-        @DisplayName("연결 실패도 재시도 후 FAILED")
+        @DisplayName("연결 실패도 재시도 후 TRANSIENT_FAILED")
         void it_retries_connection_failure() {
             server.stop(0);
 
-            assertThat(adapter.send(CHAT, List.of(T1))).isEqualTo(PushOutcome.FAILED);
+            assertThat(adapter.send(CHAT, List.of(T1))).isEqualTo(PushOutcome.TRANSIENT_FAILED);
         }
 
         @Test
@@ -197,26 +226,26 @@ class ExpoPushAdapterTest {
         void it_does_not_retry_4xx() {
             respond(400, "{\"errors\":[]}");
 
-            assertThat(adapter.send(CHAT, List.of(T1))).isEqualTo(PushOutcome.FAILED);
+            assertThat(adapter.send(CHAT, List.of(T1))).isEqualTo(PushOutcome.PERMANENT_FAILED);
             assertThat(requests).hasSize(1);
         }
 
         @Test
-        @DisplayName("ticket DeviceNotRegistered 를 재시도하지 않고 FAILED (기존: 예약 유형은 청크 전체 3회 재전송)")
+        @DisplayName("ticket DeviceNotRegistered 를 재시도하지 않고 PERMANENT_FAILED (기존: 예약 유형은 청크 전체 3회 재전송)")
         void it_does_not_retry_device_not_registered() {
             respond(200, "{\"data\":[{\"status\":\"ok\"}," + ticketError("DeviceNotRegistered") + "]}");
 
             PushMessage reminder = new PushMessage("시민화폐, 광산", "본문", NotificationType.RESERVATION_REMINDER, 3L);
-            assertThat(adapter.send(reminder, List.of(T1, T2))).isEqualTo(PushOutcome.FAILED);
+            assertThat(adapter.send(reminder, List.of(T1, T2))).isEqualTo(PushOutcome.PERMANENT_FAILED);
             assertThat(requests).hasSize(1);
         }
 
         @Test
-        @DisplayName("ticket 수가 요청과 다르면 토큰을 특정할 수 없으므로 재시도하지 않는다")
+        @DisplayName("ticket 수가 요청과 다르면 토큰을 특정할 수 없으므로 재시도하지 않고 PERMANENT_FAILED")
         void it_does_not_retry_misaligned_tickets() {
             respond(200, "{\"data\":[" + ticketError("MessageRateExceeded") + "]}");
 
-            assertThat(adapter.send(CHAT, List.of(T1, T2))).isEqualTo(PushOutcome.FAILED);
+            assertThat(adapter.send(CHAT, List.of(T1, T2))).isEqualTo(PushOutcome.PERMANENT_FAILED);
             assertThat(requests).hasSize(1);
         }
     }

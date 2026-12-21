@@ -6,6 +6,7 @@ import org.springframework.transaction.annotation.Transactional;
 import team.startup.gwangsan.application.member.data.MemberSummary;
 import team.startup.gwangsan.application.member.port.in.MemberSummaryQuery;
 import team.startup.gwangsan.application.member.port.out.LoadMemberPort;
+import team.startup.gwangsan.domain.member.model.MemberRole;
 
 import java.util.Collection;
 import java.util.List;
@@ -31,5 +32,10 @@ public class MemberSummaryService implements MemberSummaryQuery {
     @Override
     public List<Long> findMemberIdsInPlace(Integer placeId) {
         return loadMemberPort.findMemberIdsInPlace(placeId);
+    }
+
+    @Override
+    public long countByPlaceAndRoleExcludingMember(Integer placeId, MemberRole role, Long excludeMemberId) {
+        return loadMemberPort.countByPlaceAndRoleExcludingMember(placeId, role, excludeMemberId);
     }
 }

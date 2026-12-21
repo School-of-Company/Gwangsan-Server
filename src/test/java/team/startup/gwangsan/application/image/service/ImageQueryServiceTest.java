@@ -50,4 +50,25 @@ class ImageQueryServiceTest {
 
         assertThat(service.findAllByIds(ids)).containsExactly(new ImageSummary(1L, "a"));
     }
+
+    @Test
+    @DisplayName("it_getAllUploadedBy 는 모두 해당 회원이 업로드한 이미지면 통과한다")
+    void it_accepts_images_uploaded_by_member() {
+        List<Long> ids = List.of(1L, 1L);
+        when(loadImagePort.findAllByIds(ids)).thenReturn(List.of(new Image(1L, "a", null, 7L)));
+
+        assertThat(service.getAllUploadedBy(ids, 7L)).containsExactly(new ImageSummary(1L, "a"));
+    }
+
+    @Test
+    @DisplayName("it_getAllUploadedBy 는 다른 회원이 업로드했거나 업로드 회원 정보가 없는 이미지가 있으면 ImageNotFoundException")
+    void it_throws_when_any_image_is_not_uploaded_by_member() {
+        List<Long> ids = List.of(1L, 2L);
+        when(loadImagePort.findAllByIds(ids)).thenReturn(List.of(new Image(1L, "a", null, 7L), new Image(2L, "b", null, 8L)));
+        List<Long> legacy = List.of(3L);
+        when(loadImagePort.findAllByIds(legacy)).thenReturn(List.of(new Image(3L, "c", null, null)));
+
+        assertThatThrownBy(() -> service.getAllUploadedBy(ids, 7L)).isInstanceOf(ImageNotFoundException.class);
+        assertThatThrownBy(() -> service.getAllUploadedBy(legacy, 7L)).isInstanceOf(ImageNotFoundException.class);
+    }
 }

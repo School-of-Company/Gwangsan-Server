@@ -28,7 +28,7 @@ import static org.mockito.Mockito.*;
 class UploadImageServiceTest {
 
     private static final byte[] CONTENT = {1, 2, 3};
-    private static final UploadImageCommand COMMAND = new UploadImageCommand("test.png", CONTENT);
+    private static final UploadImageCommand COMMAND = new UploadImageCommand("test.png", CONTENT, 7L);
 
     @InjectMocks private UploadImageService service;
 
@@ -41,10 +41,10 @@ class UploadImageServiceTest {
     class Describe_execute {
 
         @Test
-        @DisplayName("검사 → 업로드 → 저장 순서로 실행하고 저장된 ID 와 URL 을 반환한다")
+        @DisplayName("검사 → 업로드 → 저장(업로드 회원 포함) 순서로 실행하고 저장된 ID 와 URL 을 반환한다")
         void it_saves_image_and_returns_result() {
             when(imageStoragePort.upload("test.png", CONTENT)).thenReturn("https://s3.example.com/test.png");
-            when(saveImagePort.save(Image.create("https://s3.example.com/test.png")))
+            when(saveImagePort.save(Image.create("https://s3.example.com/test.png", 7L)))
                     .thenReturn(new Image(42L, "https://s3.example.com/test.png", LocalDateTime.now()));
 
             UploadImageResult result = service.execute(COMMAND);
@@ -53,7 +53,7 @@ class UploadImageServiceTest {
             InOrder order = inOrder(imageModerationPort, imageStoragePort, saveImagePort);
             order.verify(imageModerationPort).isNsfw("test.png", CONTENT);
             order.verify(imageStoragePort).upload("test.png", CONTENT);
-            order.verify(saveImagePort).save(Image.create("https://s3.example.com/test.png"));
+            order.verify(saveImagePort).save(Image.create("https://s3.example.com/test.png", 7L));
         }
 
         @Test

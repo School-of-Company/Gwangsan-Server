@@ -10,6 +10,7 @@ import team.startup.gwangsan.application.image.data.UploadImageCommand;
 import team.startup.gwangsan.application.image.data.UploadImageResult;
 import team.startup.gwangsan.application.image.port.in.DeleteImageUseCase;
 import team.startup.gwangsan.application.image.port.in.UploadImageUseCase;
+import team.startup.gwangsan.domain.common.ActorContext;
 import team.startup.gwangsan.domain.image.exception.ImageUploadFailedException;
 
 import java.io.IOException;
@@ -23,14 +24,15 @@ public class ImageController {
     private final DeleteImageUseCase deleteImageUseCase;
 
     @PostMapping
-    public ResponseEntity<UploadImageResponse> upload(@RequestPart("file") MultipartFile file) {
-        UploadImageResult result = uploadImageUseCase.execute(new UploadImageCommand(file.getOriginalFilename(), readContent(file)));
+    public ResponseEntity<UploadImageResponse> upload(ActorContext actor, @RequestPart("file") MultipartFile file) {
+        UploadImageResult result = uploadImageUseCase.execute(
+                new UploadImageCommand(file.getOriginalFilename(), readContent(file), actor.memberId()));
         return ResponseEntity.ok().body(new UploadImageResponse(result.imageId(), result.imageUrl()));
     }
 
     @DeleteMapping("/{image_id}")
-    public ResponseEntity<Void> delete(@PathVariable("image_id") Long imageId) {
-        deleteImageUseCase.execute(new DeleteImageCommand(imageId));
+    public ResponseEntity<Void> delete(ActorContext actor, @PathVariable("image_id") Long imageId) {
+        deleteImageUseCase.execute(new DeleteImageCommand(actor, imageId));
         return ResponseEntity.noContent().build();
     }
 

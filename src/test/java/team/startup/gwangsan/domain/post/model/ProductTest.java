@@ -7,8 +7,10 @@ import team.startup.gwangsan.domain.post.model.Mode;
 import team.startup.gwangsan.domain.post.model.ProductStatus;
 import team.startup.gwangsan.domain.post.model.Type;
 import team.startup.gwangsan.domain.post.exception.ForbiddenProductException;
+import team.startup.gwangsan.domain.post.exception.InvalidProductGwangsanException;
 import team.startup.gwangsan.domain.post.exception.ObjectRequiredImageException;
 import team.startup.gwangsan.domain.post.exception.ProductAlreadyReservationException;
+import team.startup.gwangsan.domain.post.exception.ProductNotEditableException;
 import team.startup.gwangsan.domain.post.exception.ProductNotOngoingException;
 import team.startup.gwangsan.domain.post.exception.ReservedProductDeletionException;
 
@@ -47,6 +49,23 @@ class ProductTest {
             assertThat(receiver.getId()).isNull();
             assertThat(receiver.getAuthorId()).isEqualTo(10L);
         }
+
+        @Test
+        @DisplayName("광산이 없거나 음수이면 InvalidProductGwangsanException")
+        void it_rejects_out_of_range_gwangsan() {
+            for (Integer gwangsan : new Integer[]{null, -1, Integer.MIN_VALUE}) {
+                assertThatThrownBy(() -> Product.create(10L, Type.SERVICE, Mode.GIVER, "t", "d", gwangsan, List.of()))
+                        .isInstanceOf(InvalidProductGwangsanException.class);
+            }
+        }
+
+        @Test
+        @DisplayName("0광산과 큰 값은 허용한다")
+        void it_allows_zero_and_max_gwangsan() {
+            assertThat(Product.create(10L, Type.SERVICE, Mode.GIVER, "t", "d", 0, List.of()).getGwangsan()).isZero();
+            assertThat(Product.create(10L, Type.SERVICE, Mode.GIVER, "t", "d", Integer.MAX_VALUE, List.of())
+                    .getGwangsan()).isEqualTo(Integer.MAX_VALUE);
+        }
     }
 
     @Nested
@@ -54,15 +73,38 @@ class ProductTest {
     class Describe_update {
 
         @Test
-        @DisplayName("기존 동작대로 예약·완료 상태도 ONGOING 으로 되돌린다")
-        void it_resets_status_to_ongoing() {
-            Product product = product(ProductStatus.RESERVATION);
+        @DisplayName("진행 중인 게시글의 내용을 바꾸고 ONGOING 을 유지한다")
+        void it_updates_ongoing_product() {
+            Product product = product(ProductStatus.ONGOING);
 
             product.update(10L, Type.OBJECT, Mode.RECEIVER, "새 제목", "새 설명", 7000, List.of());
 
             assertThat(product.getStatus()).isEqualTo(ProductStatus.ONGOING);
             assertThat(product.getTitle()).isEqualTo("새 제목");
             assertThat(product.getGwangsan()).isEqualTo(7000);
+        }
+
+        @Test
+        @DisplayName("예약 중이거나 거래가 완료된 게시글은 ProductNotEditableException 이고 값·상태를 바꾸지 않는다")
+        void it_rejects_reserved_or_completed_product() {
+            for (ProductStatus status : new ProductStatus[]{ProductStatus.RESERVATION, ProductStatus.COMPLETED}) {
+                Product product = product(status);
+
+                assertThatThrownBy(() -> product.update(10L, Type.SERVICE, Mode.GIVER, "새 제목", "d", 7000, List.of()))
+                        .isInstanceOf(ProductNotEditableException.class);
+
+                assertThat(product.getStatus()).isEqualTo(status);
+                assertThat(product.getGwangsan()).isEqualTo(5000);
+                assertThat(product.getTitle()).isEqualTo("제목");
+            }
+        }
+
+        @Test
+        @DisplayName("비작성자는 상태와 무관하게 권한 오류가 우선한다")
+        void it_checks_author_before_status() {
+            assertThatThrownBy(() -> product(ProductStatus.COMPLETED)
+                    .update(99L, Type.SERVICE, Mode.GIVER, "t", "d", 1, List.of()))
+                    .isInstanceOf(ForbiddenProductException.class);
         }
 
         @Test
@@ -74,6 +116,17 @@ class ProductTest {
             assertThatThrownBy(() -> product(ProductStatus.ONGOING)
                     .update(10L, Type.OBJECT, Mode.GIVER, "t", "d", 1, List.of()))
                     .isInstanceOf(ObjectRequiredImageException.class);
+        }
+
+        @Test
+        @DisplayName("음수 광산이면 InvalidProductGwangsanException 이고 값을 바꾸지 않는다")
+        void it_rejects_out_of_range_gwangsan() {
+            Product product = product(ProductStatus.ONGOING);
+
+            assertThatThrownBy(() -> product.update(10L, Type.SERVICE, Mode.GIVER, "t", "d", -1, List.of()))
+                    .isInstanceOf(InvalidProductGwangsanException.class);
+            assertThat(product.getGwangsan()).isEqualTo(5000);
+            assertThat(product.getTitle()).isEqualTo("제목");
         }
     }
 

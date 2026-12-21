@@ -71,6 +71,7 @@ public class ProductCustomRepositoryImpl implements ProductCustomRepository {
                         memberDetail.place.eq(place),
                         statusEq(status)
                 )
+                .orderBy(product.id.desc())
                 .fetch()
                 .stream()
                 .toList();
@@ -86,6 +87,7 @@ public class ProductCustomRepositoryImpl implements ProductCustomRepository {
                         modeEq(mode),
                         statusIn(statuses)
                 )
+                .orderBy(product.id.desc())
                 .fetch()
                 .stream()
                 .toList();

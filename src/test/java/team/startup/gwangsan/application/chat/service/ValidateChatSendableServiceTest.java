@@ -93,18 +93,18 @@ class ValidateChatSendableServiceTest {
         @DisplayName("it_요청 순서와 중복을 보존한다")
         void it_keeps_requested_order_and_duplicates() {
             givenParticipantRoom();
-            when(imagePort.requireImageUrls(List.of(12L, 11L, 12L))).thenReturn(Map.of(11L, "u11", 12L, "u12"));
+            when(imagePort.requireImageUrls(List.of(12L, 11L, 12L), 1L)).thenReturn(Map.of(11L, "u11", 12L, "u12"));
 
             assertThat(service.query(ACTOR, 10L, List.of("12", "11", "12"))).contains(List.of(
                     new ChatImage(12L, "u12"), new ChatImage(11L, "u11"), new ChatImage(12L, "u12")));
         }
 
         @Test
-        @DisplayName("it_이미지 부재 오류는 그대로 전파한다")
+        @DisplayName("it_이미지 부재(본인이 업로드하지 않은 이미지 포함) 오류는 그대로 전파한다")
         void it_propagates_missing_image() {
             givenParticipantRoom();
             RuntimeException missing = new RuntimeException("missing");
-            when(imagePort.requireImageUrls(List.of(11L))).thenThrow(missing);
+            when(imagePort.requireImageUrls(List.of(11L), 1L)).thenThrow(missing);
 
             assertThatThrownBy(() -> service.query(ACTOR, 10L, List.of("11"))).isSameAs(missing);
         }

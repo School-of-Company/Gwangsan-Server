@@ -7,11 +7,13 @@ import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.InOrder;
 import team.startup.gwangsan.application.member.data.WithdrawMemberCommand;
 import team.startup.gwangsan.application.member.data.WithdrawalTarget;
+import team.startup.gwangsan.application.member.port.out.GwangsanBalancePort;
 import team.startup.gwangsan.application.member.port.out.MemberReferenceCleanupPort;
 import team.startup.gwangsan.application.member.port.out.MemberWithdrawalPort;
 import team.startup.gwangsan.domain.member.exception.DummyMemberDeletionNotAllowedException;
 import team.startup.gwangsan.domain.member.exception.NotFoundDummyMemberException;
 import team.startup.gwangsan.domain.member.exception.NotFoundMemberDetailException;
+import team.startup.gwangsan.domain.member.model.GwangsanLedgerType;
 
 import java.util.Optional;
 
@@ -23,22 +25,26 @@ import static org.mockito.Mockito.*;
 class WithdrawMemberServiceTest {
     private final MemberWithdrawalPort members = mock(MemberWithdrawalPort.class);
     private final MemberReferenceCleanupPort references = mock(MemberReferenceCleanupPort.class);
-    private final WithdrawMemberService service = new WithdrawMemberService(members, references);
+    private final GwangsanBalancePort balance = mock(GwangsanBalancePort.class);
+    private final WithdrawMemberService service = new WithdrawMemberService(members, references, balance);
 
     @ParameterizedTest
     @ValueSource(booleans = {false, true})
-    @DisplayName("it_실제 광산으로 탈퇴 기록을 남기고 기존 순서대로 참조를 정리한 뒤 회원을 지운다")
+    @DisplayName("it_참조를 정리한 뒤 잔액을 잠가 읽어 탈퇴 기록과 WITHDRAWAL 원장을 남기고 회원을 지운다")
     void it_records_and_cleans_up_in_order(boolean banned) {
-        when(members.loadTarget(1L)).thenReturn(new WithdrawalTarget("010", 7300));
+        when(members.loadTarget(1L)).thenReturn(new WithdrawalTarget("010"));
         when(members.findDummyMemberId()).thenReturn(Optional.of(99L));
+        when(members.lockBalance(1L)).thenReturn(7300);
 
         service.execute(new WithdrawMemberCommand(1L, banned));
 
-        InOrder order = inOrder(members, references);
-        order.verify(members).saveWithdrawalRecord("010", 7300, banned);
+        InOrder order = inOrder(members, references, balance);
         order.verify(members).reassignRecommender(1L, 99L);
         order.verify(references).reassignReferences(1L, 99L);
         order.verify(references).deletePersonalData(1L);
+        order.verify(members).lockBalance(1L);
+        order.verify(members).saveWithdrawalRecord("010", 7300, banned);
+        order.verify(balance).record(1L, -7300, 0, GwangsanLedgerType.WITHDRAWAL, 1L);
         order.verify(members).deleteDetail(1L);
         order.verify(members).deleteMember(1L);
     }
@@ -56,7 +62,7 @@ class WithdrawMemberServiceTest {
     @Test
     @DisplayName("it_dummy 회원이 없으면 NotFoundDummyMemberException 이고 참조를 건드리지 않는다")
     void it_throws_when_dummy_missing() {
-        when(members.loadTarget(1L)).thenReturn(new WithdrawalTarget("010", 0));
+        when(members.loadTarget(1L)).thenReturn(new WithdrawalTarget("010"));
         when(members.findDummyMemberId()).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> service.execute(new WithdrawMemberCommand(1L, false)))
@@ -67,12 +73,13 @@ class WithdrawMemberServiceTest {
     @Test
     @DisplayName("it_dummy 회원 자신은 탈퇴시킬 수 없다")
     void it_rejects_dummy_itself() {
-        when(members.loadTarget(99L)).thenReturn(new WithdrawalTarget("dummy", 0));
+        when(members.loadTarget(99L)).thenReturn(new WithdrawalTarget("dummy"));
         when(members.findDummyMemberId()).thenReturn(Optional.of(99L));
 
         assertThatThrownBy(() -> service.execute(new WithdrawMemberCommand(99L, true)))
                 .isInstanceOf(DummyMemberDeletionNotAllowedException.class);
         verifyNoInteractions(references);
+        verify(members, never()).saveWithdrawalRecord(any(), any(), anyBoolean());
         verify(members, never()).deleteMember(anyLong());
     }
 }

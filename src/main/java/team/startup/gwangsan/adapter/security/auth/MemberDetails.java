@@ -8,6 +8,7 @@ import java.util.Collection;
 import java.util.List;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import team.startup.gwangsan.application.member.data.MemberAccount;
+import team.startup.gwangsan.domain.member.model.MemberStatus;
 
 @AllArgsConstructor
 public class MemberDetails implements UserDetails {
@@ -46,7 +47,8 @@ public class MemberDetails implements UserDetails {
 
     @Override
     public boolean isEnabled() {
-        return true;
+        // 정지·승인 대기·탈퇴 회원은 이미 발급된 access token 으로도 인증되지 않는다.
+        return member.status() == MemberStatus.ACTIVE;
     }
 
     public MemberAccount getMember() {

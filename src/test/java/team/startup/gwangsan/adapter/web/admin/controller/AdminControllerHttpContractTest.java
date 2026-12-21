@@ -14,9 +14,17 @@ import org.springframework.web.method.support.HandlerMethodArgumentResolver;
 import org.springframework.web.method.support.ModelAndViewContainer;
 import team.startup.gwangsan.application.admin.data.*;
 import team.startup.gwangsan.application.admin.port.in.*;
-import team.startup.gwangsan.domain.admin.model.AlertType;
+import team.startup.gwangsan.domain.admin.exception.AdminPlaceMismatchException;
+import team.startup.gwangsan.domain.admin.exception.HeadAdminRoleAssignmentForbiddenException;
+import team.startup.gwangsan.domain.admin.exception.InvalidGwangsanAdjustmentException;
+import team.startup.gwangsan.domain.admin.exception.InvalidMemberLocationUpdateException;
 import team.startup.gwangsan.domain.admin.exception.NotFoundAdminAlertException;
+import team.startup.gwangsan.domain.admin.exception.PlaceAdminLimitExceededException;
+import team.startup.gwangsan.domain.admin.exception.PlaceIdRequiredForPlaceAdminException;
+import team.startup.gwangsan.domain.admin.exception.RoleChangeForbiddenException;
+import team.startup.gwangsan.domain.admin.model.AlertType;
 import team.startup.gwangsan.domain.admin.model.AccountStatus;
+import team.startup.gwangsan.domain.auth.exception.DongNotFoundException;
 import team.startup.gwangsan.domain.common.ActorContext;
 import team.startup.gwangsan.infrastructure.web.GlobalExceptionHandler;
 
@@ -36,6 +44,7 @@ class AdminControllerHttpContractTest {
     private FindAdminAlertsQuery findAlerts;
     private UpdateMemberRoleUseCase updateMemberRole;
     private UpdateMemberStatusUseCase updateMemberStatus;
+    private UpdateMemberLocationUseCase updateMemberLocation;
     private AdjustGwangsanUseCase adjustGwangsan;
     private SignInAdminUseCase signIn;
     private RejectAdminAlertUseCase rejectAlert;
@@ -68,8 +77,10 @@ class AdminControllerHttpContractTest {
         deleteAlert = mock(DeleteAdminAlertUseCase.class);
         approveTradeCancel = mock(ApproveTradeCancelUseCase.class);
         adjustGwangsan = mock(AdjustGwangsanUseCase.class);
+        updateMemberLocation = mock(UpdateMemberLocationUseCase.class);
         mvc = MockMvcBuilders.standaloneSetup(new AdminController(findAlerts, updateMemberRole, signIn,
-                        updateMemberStatus, rejectAlert, verifySignUp, deleteAlert, approveTradeCancel, adjustGwangsan))
+                        updateMemberStatus, rejectAlert, verifySignUp, deleteAlert, approveTradeCancel,
+                        adjustGwangsan, updateMemberLocation))
                 .setCustomArgumentResolvers(new FixedActorResolver())
                 .setControllerAdvice(new GlobalExceptionHandler())
                 .build();
@@ -171,6 +182,29 @@ class AdminControllerHttpContractTest {
         }
 
         @Test
+        void it_maps_zero_gwangsan_adjustment_to_specific_message() throws Exception {
+            doThrow(new InvalidGwangsanAdjustmentException()).when(adjustGwangsan)
+                    .execute(new AdjustGwangsanCommand(ADMIN, 13L, 0));
+
+            mvc.perform(patch("/api/admin/gwangsan/13").contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"gwangsan\":0}"))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.status").value(400))
+                    .andExpect(jsonPath("$.message").value("조정할 광산은 0일 수 없습니다."));
+        }
+
+        @Test
+        void it_rejects_missing_gwangsan_before_service_call() throws Exception {
+            mvc.perform(patch("/api/admin/gwangsan/13").contentType(MediaType.APPLICATION_JSON)
+                            .content("{}"))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.status").value(400))
+                    .andExpect(jsonPath("$.message").value("잘못된 요청입니다."));
+
+            verifyNoInteractions(adjustGwangsan);
+        }
+
+        @Test
         void it_routes_alert_rejection_to_no_content() throws Exception {
             mvc.perform(delete("/api/admin/alert/14")).andExpect(status().isNoContent()).andExpect(content().string(""));
             verify(rejectAlert).execute(new AdminAlertCommand(ADMIN, 14L));
@@ -202,6 +236,63 @@ class AdminControllerHttpContractTest {
                     .andExpect(jsonPath("$.message").value("잘못된 요청입니다."));
 
             verifyNoInteractions(updateMemberRole);
+        }
+
+        @Test
+        void it_binds_member_location_and_returns_no_content() throws Exception {
+            mvc.perform(patch("/api/admin/member/11/location").contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"dongName\":\"수완동\",\"placeId\":2}"))
+                    .andExpect(status().isNoContent()).andExpect(content().string(""));
+
+            verify(updateMemberLocation).execute(new UpdateMemberLocationCommand(ADMIN, 11L, "수완동", 2));
+        }
+
+        @Test
+        void it_binds_member_location_with_dong_only() throws Exception {
+            mvc.perform(patch("/api/admin/member/11/location").contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"dongName\":\"수완동\"}"))
+                    .andExpect(status().isNoContent()).andExpect(content().string(""));
+
+            verify(updateMemberLocation).execute(new UpdateMemberLocationCommand(ADMIN, 11L, "수완동", null));
+        }
+
+        @Test
+        void it_binds_member_location_with_place_only() throws Exception {
+            mvc.perform(patch("/api/admin/member/11/location").contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"placeId\":2}"))
+                    .andExpect(status().isNoContent()).andExpect(content().string(""));
+
+            verify(updateMemberLocation).execute(new UpdateMemberLocationCommand(ADMIN, 11L, null, 2));
+        }
+
+        @Test
+        void it_maps_empty_member_location_to_specific_message() throws Exception {
+            doThrow(new InvalidMemberLocationUpdateException()).when(updateMemberLocation)
+                    .execute(new UpdateMemberLocationCommand(ADMIN, 11L, null, null));
+
+            mvc.perform(patch("/api/admin/member/11/location").contentType(MediaType.APPLICATION_JSON)
+                            .content("{}"))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.status").value(400))
+                    .andExpect(jsonPath("$.message").value("수정할 동 또는 지점을 하나 이상 입력해야 합니다."));
+        }
+
+        @Test
+        void it_maps_location_scope_mismatch_and_dong_not_found_to_error_json() throws Exception {
+            doThrow(new AdminPlaceMismatchException()).when(updateMemberLocation)
+                    .execute(new UpdateMemberLocationCommand(ADMIN, 11L, null, 9));
+            doThrow(new DongNotFoundException()).when(updateMemberLocation)
+                    .execute(new UpdateMemberLocationCommand(ADMIN, 11L, "없는동", null));
+
+            mvc.perform(patch("/api/admin/member/11/location").contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"placeId\":9}"))
+                    .andExpect(status().isForbidden())
+                    .andExpect(jsonPath("$.status").value(403));
+
+            mvc.perform(patch("/api/admin/member/11/location").contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"dongName\":\"없는동\"}"))
+                    .andExpect(status().isNotFound())
+                    .andExpect(jsonPath("$.status").value(404));
         }
     }
 
@@ -241,6 +332,71 @@ class AdminControllerHttpContractTest {
                     .andExpect(status().isNotFound())
                     .andExpect(jsonPath("$.status").value(404))
                     .andExpect(jsonPath("$.message").value("존재하지 않는 어드민 알림입니다."));
+        }
+
+        @Test
+        @DisplayName("it_역할 변경 권한 없음 예외를 403 JSON 으로 매핑한다")
+        void it_maps_role_change_forbidden_to_403_json() throws Exception {
+            doThrow(new RoleChangeForbiddenException()).when(updateMemberRole)
+                    .execute(new UpdateMemberRoleCommand(ADMIN, 11L, ActorContext.Role.ROLE_HEAD_ADMIN, 3));
+
+            mvc.perform(patch("/api/admin/role/11").contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"role\":\"ROLE_HEAD_ADMIN\",\"placeId\":3}"))
+                    .andExpect(status().isForbidden())
+                    .andExpect(jsonPath("$.status").value(403))
+                    .andExpect(jsonPath("$.message").value("본부 관리자만 역할을 변경할 수 있습니다."));
+        }
+
+        @Test
+        @DisplayName("it_본부 관리자 역할 부여 금지 예외를 403 JSON 으로 매핑한다")
+        void it_maps_head_admin_role_assignment_forbidden_to_403_json() throws Exception {
+            doThrow(new HeadAdminRoleAssignmentForbiddenException()).when(updateMemberRole)
+                    .execute(new UpdateMemberRoleCommand(ADMIN, 11L, ActorContext.Role.ROLE_HEAD_ADMIN, 3));
+
+            mvc.perform(patch("/api/admin/role/11").contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"role\":\"ROLE_HEAD_ADMIN\",\"placeId\":3}"))
+                    .andExpect(status().isForbidden())
+                    .andExpect(jsonPath("$.status").value(403))
+                    .andExpect(jsonPath("$.message").value("본부 관리자 역할은 부여할 수 없습니다."));
+        }
+
+        @Test
+        @DisplayName("it_본부 밖 지점 지정 예외를 403 JSON 으로 매핑한다")
+        void it_maps_place_mismatch_on_role_change_to_403_json() throws Exception {
+            doThrow(new AdminPlaceMismatchException()).when(updateMemberRole)
+                    .execute(new UpdateMemberRoleCommand(ADMIN, 11L, ActorContext.Role.ROLE_PLACE_ADMIN, 99));
+
+            mvc.perform(patch("/api/admin/role/11").contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"role\":\"ROLE_PLACE_ADMIN\",\"placeId\":99}"))
+                    .andExpect(status().isForbidden())
+                    .andExpect(jsonPath("$.status").value(403))
+                    .andExpect(jsonPath("$.message").value("게시글과 회원의 지역이 일치하지 않습니다."));
+        }
+
+        @Test
+        @DisplayName("it_코디네이터 지정 시 placeId 누락 예외를 400 JSON 으로 매핑한다")
+        void it_maps_missing_place_id_for_place_admin_to_400_json() throws Exception {
+            doThrow(new PlaceIdRequiredForPlaceAdminException()).when(updateMemberRole)
+                    .execute(new UpdateMemberRoleCommand(ADMIN, 11L, ActorContext.Role.ROLE_PLACE_ADMIN, null));
+
+            mvc.perform(patch("/api/admin/role/11").contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"role\":\"ROLE_PLACE_ADMIN\"}"))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.status").value(400))
+                    .andExpect(jsonPath("$.message").value("지점 관리자 지정 시 지점 ID는 필수입니다."));
+        }
+
+        @Test
+        @DisplayName("it_지점당 코디네이터 수 초과 예외를 409 JSON 으로 매핑한다")
+        void it_maps_place_admin_limit_exceeded_to_409_json() throws Exception {
+            doThrow(new PlaceAdminLimitExceededException()).when(updateMemberRole)
+                    .execute(new UpdateMemberRoleCommand(ADMIN, 11L, ActorContext.Role.ROLE_PLACE_ADMIN, 3));
+
+            mvc.perform(patch("/api/admin/role/11").contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"role\":\"ROLE_PLACE_ADMIN\",\"placeId\":3}"))
+                    .andExpect(status().isConflict())
+                    .andExpect(jsonPath("$.status").value(409))
+                    .andExpect(jsonPath("$.message").value("지점 관리자는 지점당 최대 2명까지 지정할 수 있습니다."));
         }
     }
 }

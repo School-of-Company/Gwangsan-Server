@@ -7,6 +7,10 @@ import lombok.Getter;
 @AllArgsConstructor
 public enum ErrorCode {
 
+    INVALID_FEEDBACK(400, "문의 내용, 이미지 또는 상태가 올바르지 않습니다."),
+    NOT_FOUND_FEEDBACK(404, "문의 내역을 찾을 수 없습니다."),
+    FORBIDDEN_FEEDBACK(403, "해당 문의에 접근할 권한이 없습니다."),
+
     APP_VERSION_UNAVAILABLE(503, "앱 버전 정보가 아직 준비되지 않았습니다."),
 
     // token
@@ -22,6 +26,7 @@ public enum ErrorCode {
     NOT_FOUND_DUMMY_MEMBER(404, "더미 사용자가 존재하지 않습니다."),
     NOT_FOUND_RECOMMENDER(404, "추천인이 존재하지 않습니다."),
     NOT_FOUND_MEMBER_DETAIL(404, "회원 상세 정보를 찾을 수 없습니다."),
+    DUPLICATE_GWANGSAN_LEDGER(409, "이미 반영된 광산 이동입니다."),
     NOT_ALLOWED_USER_ACCESS(403, "사용자 목록 조회 권한이 없습니다."),
 
     // dong & place
@@ -49,6 +54,8 @@ public enum ErrorCode {
     PRODUCT_NOT_RESERVATION(400, "예약되지 않은 상품입니다."),
     RESERVATION_PARTICIPANT_ONLY(403, "예약자 또는 상품 등록자만 예약을 취소할 수 있습니다."),
     INAPPROPRIATE_CONTENT(400, "부적절한 내용이 포함되어 있습니다."),
+    PRODUCT_NOT_EDITABLE(409, "예약 중이거나 거래가 완료된 게시글은 수정할 수 없습니다."),
+    INVALID_PRODUCT_GWANGSAN(400, "게시글 광산은 0 이상이어야 합니다."),
 
     // image
     INVALID_IMAGE_IDS(400, "이미지 ID는 양의 안전 정수여야 합니다."),
@@ -57,6 +64,7 @@ public enum ErrorCode {
     NOT_FOUND_IMAGE_IDS(404, "존재하지 않는 이미지 ID가 포함되어 있습니다."),
     IMAGE_UPLOAD_FAILED(500, "이미지 업로드에 실패했습니다."),
     IMAGE_DELETE_FAILED(500, "이미지 삭제에 실패했습니다."),
+    IMAGE_DELETE_FORBIDDEN(403, "본인이 업로드한 이미지만 삭제할 수 있습니다."),
     INAPPROPRIATE_IMAGE(400, "부적절한 이미지가 포함되어 있습니다."),
 
     // report
@@ -68,6 +76,14 @@ public enum ErrorCode {
     // admin
     NOT_FOUND_ALERT_TYPE(404, "존재하지 않는 Alert Type 입니다."),
     NOT_FOUND_ADMIN_ALERT(404, "존재하지 않는 어드민 알림입니다."),
+    ROLE_CHANGE_FORBIDDEN(403, "본부 관리자만 역할을 변경할 수 있습니다."),
+    HEAD_ADMIN_ROLE_ASSIGNMENT_FORBIDDEN(403, "본부 관리자 역할은 부여할 수 없습니다."),
+    PLACE_ID_REQUIRED_FOR_PLACE_ADMIN(400, "지점 관리자 지정 시 지점 ID는 필수입니다."),
+    PLACE_ADMIN_LIMIT_EXCEEDED(409, "지점 관리자는 지점당 최대 2명까지 지정할 수 있습니다."),
+    HEAD_ADMIN_ROLE_CHANGE_FORBIDDEN(403, "본부 관리자의 역할은 변경할 수 없습니다."),
+    ADMIN_PLACE_SELF_CHANGE_FORBIDDEN(403, "관리자는 자신의 지점을 직접 변경할 수 없습니다."),
+    INVALID_MEMBER_LOCATION_UPDATE(400, "수정할 동 또는 지점을 하나 이상 입력해야 합니다."),
+    INVALID_GWANGSAN_ADJUSTMENT(400, "조정할 광산은 0일 수 없습니다."),
 
     // server
     INTERNAL_SERVER_ERROR(500, "예기치 못한 서버 에러가 발생했습니다."),

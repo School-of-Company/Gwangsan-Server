@@ -38,14 +38,14 @@ class ChatSendableControllerTest {
         when(rooms.load(10L)).thenReturn(Optional.of(new ChatRoom(10L, 20L, 1L, 2L, null, null)));
         ValidateChatSendableService service = new ValidateChatSendableService(rooms, mock(ChatBlockPort.class),
                 new ChatImageBridge(new ImageQueryService(imageRepository)));
-        ChatController controller = new ChatController(null, null, null, null, null, null, service, null, null);
+        ChatController controller = new ChatController(null, null, null, null, null, null, null, service, null, null);
         mvc = MockMvcBuilders.standaloneSetup(controller)
                 .setCustomArgumentResolvers(ChatControllerStandaloneTest.FIXED_ACTOR)
                 .setControllerAdvice(new GlobalExceptionHandler()).build();
     }
 
     private Image image(long id, String url) {
-        return new Image(id, url, null);
+        return new Image(id, url, null, ChatControllerStandaloneTest.ACTOR.memberId());
     }
 
     @Nested
@@ -94,6 +94,15 @@ class ChatSendableControllerTest {
         @DisplayName("없는 이미지는 기존 404를 반환한다")
         void it_missing_image_returns_existing_not_found_status() throws Exception {
             when(imageRepository.findAllByIds(List.of(11L))).thenReturn(List.of());
+            mvc.perform(get("/api/chat/room/10/sendable").param("imageIds", "11"))
+                    .andExpect(status().isNotFound());
+        }
+
+        @Test
+        @DisplayName("본인이 업로드하지 않은 이미지는 없는 이미지와 같이 404를 반환한다")
+        void it_image_uploaded_by_other_member_returns_not_found() throws Exception {
+            when(imageRepository.findAllByIds(List.of(11L)))
+                    .thenReturn(List.of(new Image(11L, "https://example.com/11.jpg", null, 2L)));
             mvc.perform(get("/api/chat/room/10/sendable").param("imageIds", "11"))
                     .andExpect(status().isNotFound());
         }
