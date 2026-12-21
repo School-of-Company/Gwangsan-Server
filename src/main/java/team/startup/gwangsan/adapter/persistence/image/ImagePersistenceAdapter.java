@@ -32,6 +32,7 @@ public class ImagePersistenceAdapter implements LoadImagePort, SaveImagePort, De
     public Image save(Image image) {
         return toModel(imageRepository.save(team.startup.gwangsan.adapter.persistence.image.ImageJpaEntity.builder()
                 .imageUrl(image.imageUrl())
+                .uploaderId(image.uploaderId())
                 .build()));
     }
 
@@ -46,6 +47,6 @@ public class ImagePersistenceAdapter implements LoadImagePort, SaveImagePort, De
     }
 
     static Image toModel(team.startup.gwangsan.adapter.persistence.image.ImageJpaEntity entity) {
-        return new Image(entity.getId(), entity.getImageUrl(), entity.getCreatedAt());
+        return new Image(entity.getId(), entity.getImageUrl(), entity.getCreatedAt(), entity.getUploaderId());
     }
 }

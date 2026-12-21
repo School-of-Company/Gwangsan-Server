@@ -64,6 +64,7 @@ public enum ErrorCode {
     NOT_FOUND_IMAGE_IDS(404, "존재하지 않는 이미지 ID가 포함되어 있습니다."),
     IMAGE_UPLOAD_FAILED(500, "이미지 업로드에 실패했습니다."),
     IMAGE_DELETE_FAILED(500, "이미지 삭제에 실패했습니다."),
+    IMAGE_DELETE_FORBIDDEN(403, "본인이 업로드한 이미지만 삭제할 수 있습니다."),
     INAPPROPRIATE_IMAGE(400, "부적절한 이미지가 포함되어 있습니다."),
 
     // report

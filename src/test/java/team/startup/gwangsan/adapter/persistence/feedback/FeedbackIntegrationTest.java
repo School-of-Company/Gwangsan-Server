@@ -200,7 +200,7 @@ class FeedbackIntegrationTest {
         tx.executeWithoutResult(s -> {
             MemberJpaEntity author = member("cleanup");
             MemberJpaEntity dummy = member("dummy");
-            ImageJpaEntity image = new ImageJpaEntity("https://feedback-image");
+            ImageJpaEntity image = new ImageJpaEntity("https://feedback-image", null);
             em.persist(image);
             when(images.findAllByIds(List.of(image.getId())))
                     .thenReturn(List.of(new ImageSummary(image.getId(), image.getImageUrl())));

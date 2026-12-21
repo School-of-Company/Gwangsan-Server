@@ -29,7 +29,7 @@ public class UploadImageService implements UploadImageUseCase {
 
         String imageUrl = imageStoragePort.upload(command.fileName(), command.content());
 
-        Image saved = saveImagePort.save(Image.create(imageUrl));
+        Image saved = saveImagePort.save(Image.create(imageUrl, command.uploaderId()));
         return new UploadImageResult(saved.id(), saved.imageUrl());
     }
 }
