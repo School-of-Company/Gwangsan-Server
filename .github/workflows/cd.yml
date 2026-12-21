@@ -1,9 +1,11 @@
-name: Release API (manual)
+name: Release API
 
-# push/PR 은 ci.yml 검증만 수행한다. 운영 배포는 이 워크플로를 수동 실행하고
-# production environment 승인을 거쳐야만 진행된다.
+# main push 시 자동 배포(입력 기본값 사용), 수동 실행은 롤백/재배포용. 둘 다 main 에서만, production environment 승인 필요.
+# develop push/PR 은 ci.yml 검증만 수행한다.
 # 순서: API(Redis 소비자) 먼저, chat(생산자)은 API 배포 확인 후 (docs/observability/release/README.md).
 on:
+  push:
+    branches: ["main"]
   workflow_dispatch:
     inputs:
       confirm:
@@ -44,9 +46,11 @@ jobs:
           IMAGE_REF: ${{ inputs.image_ref }}
           SAMPLER: ${{ inputs.otel_sampler_arg }}
           REF: ${{ github.ref }}
+          EVENT: ${{ github.event_name }}
         run: |
+          [ "$REF" = refs/heads/main ] || { echo "::error::main 에서만 배포"; exit 1; }
+          [ "$EVENT" = push ] && exit 0  # push: 입력 없음 → 이 커밋 빌드 + 기본값
           [ "$CONFIRM" = "deploy-api" ] || { echo "::error::confirm 값이 deploy-api 가 아님"; exit 1; }
-          case "$REF" in refs/heads/develop|refs/heads/main) ;; *) echo "::error::develop/main 에서만 배포"; exit 1;; esac
           echo "$SAMPLER" | grep -Eq '^(0(\.[0-9]+)?|1(\.0+)?)$' || { echo "::error::otel_sampler_arg 는 0~1"; exit 1; }
           # 형식만 먼저 거른다. 계정·저장소·digest 실존은 deploy job 이 AWS 인증 후 검증한다.
           if [ -n "$IMAGE_REF" ]; then
@@ -146,8 +150,8 @@ jobs:
       - name: Create CodeDeploy bundle
         env:
           IMAGE_REF: ${{ inputs.image_ref || needs.build.outputs.image_ref }}
-          OTEL_ENABLED: ${{ inputs.otel_enabled }}
-          OTEL_SAMPLER: ${{ inputs.otel_sampler_arg }}
+          OTEL_ENABLED: ${{ inputs.otel_enabled || 'true' }}
+          OTEL_SAMPLER: ${{ inputs.otel_sampler_arg || '0.1' }}
         run: |
           mkdir -p codedeploy/scripts/release
           cp scripts/release/deploy-container.sh codedeploy/scripts/release/
