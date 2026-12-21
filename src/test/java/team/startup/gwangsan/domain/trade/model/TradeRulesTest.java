@@ -39,15 +39,6 @@ class TradeRulesTest {
         }
 
         @Test
-        @DisplayName("작성자만 isOwnedBy 다")
-        void it_identifies_author() {
-            TradeProduct product = new TradeProduct(10L, OWNER, true, ProductPhase.ONGOING, 100);
-
-            assertThat(product.isOwnedBy(OWNER)).isTrue();
-            assertThat(product.isOwnedBy(OTHER)).isFalse();
-        }
-
-        @Test
         @DisplayName("완료된 상품이면 TradeAlreadyCompleteException 을 던진다")
         void it_rejects_completed_product() {
             TradeProduct product = new TradeProduct(10L, OWNER, true, ProductPhase.COMPLETED, 100);
@@ -91,32 +82,6 @@ class TradeRulesTest {
             assertThatThrownBy(() -> pending.confirm(false, LocalDateTime.now()))
                     .isInstanceOf(TradeAlreadyCompleteRequestException.class);
             assertThat(pending.status()).isEqualTo(TradeStatus.PENDING);
-        }
-
-        @Test
-        @DisplayName("작성자 즉시 완료는 요청 단계 없이 COMPLETED·완료 시각을 갖고 작성자 역할을 requestedBySeller 로 남긴다")
-        void it_completes_by_author_without_request() {
-            LocalDateTime now = LocalDateTime.of(2026, 3, 1, 12, 0);
-
-            TradeComplete bySellerAuthor = TradeComplete.completeByAuthor(10L, new TradeSides(OTHER, OWNER, false), now);
-            TradeComplete byBuyerAuthor = TradeComplete.completeByAuthor(10L, new TradeSides(OWNER, OTHER, true), now);
-
-            assertThat(bySellerAuthor.status()).isEqualTo(TradeStatus.COMPLETED);
-            assertThat(bySellerAuthor.completedAt()).isEqualTo(now);
-            assertThat(bySellerAuthor.requestedBySeller()).isTrue();
-            assertThat(byBuyerAuthor.requestedBySeller()).isFalse();
-        }
-
-        @Test
-        @DisplayName("작성자는 자신이 만든 대기 요청도 확정할 수 있다")
-        void it_confirms_own_pending_by_author() {
-            TradeComplete own = TradeComplete.request(10L, new TradeSides(OTHER, OWNER, false));
-            LocalDateTime now = LocalDateTime.of(2026, 3, 1, 12, 0);
-
-            own.confirmByAuthor(now);
-
-            assertThat(own.status()).isEqualTo(TradeStatus.COMPLETED);
-            assertThat(own.completedAt()).isEqualTo(now);
         }
 
         @Test

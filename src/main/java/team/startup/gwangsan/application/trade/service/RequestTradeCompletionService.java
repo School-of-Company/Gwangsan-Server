@@ -35,7 +35,7 @@ public class RequestTradeCompletionService implements RequestTradeCompletionUseC
     private final TradeStatusPort tradeStatusPort;
 
     /**
-     * 게시글 작성자는 즉시 완료한다. 비작성자는 대기 요청이 없으면 요청을 만들고, 상대방의 대기 요청이면 확정한다.
+     * 작성자·비작성자 구분 없이 대기 요청이 없으면 요청을 만들고, 상대방의 대기 요청이면 확정한다. 양쪽 동의가 있어야 완료된다.
      *
      * <p>READ_COMMITTED 를 쓰는 이유: 기본값인 REPEATABLE READ 에서는 상품 잠금 전의 첫 SELECT 시점에
      * read view 가 고정된다. 잠금을 기다리는 동안 앞선 요청이 PENDING 을 커밋해도 이 트랜잭션의
@@ -70,16 +70,8 @@ public class RequestTradeCompletionService implements RequestTradeCompletionUseC
 
         Optional<TradeComplete> pending = tradeCompletePort.findPending(product.productId(), sides.buyerId(), sides.sellerId());
         LocalDateTime now = LocalDateTime.now();
-        if (product.isOwnedBy(actorId)) {
-            // 게시글 작성자는 요청자가 누구든 대기 요청을 확정하고, 대기 요청이 없으면 바로 완료 거래를 만든다.
-            TradeComplete trade = pending
-                    .map(p -> {
-                        p.confirmByAuthor(now);
-                        return p;
-                    })
-                    .orElseGet(() -> tradeCompletePort.create(TradeComplete.completeByAuthor(product.productId(), sides, now)));
-            complete(trade, sides, roomId, product, reservationId);
-        } else if (pending.isPresent()) {
+        // 거래 완료는 작성자·상대 모두의 동의가 필요하다. 먼저 누른 쪽이 요청하고 다른 쪽이 확정한다.
+        if (pending.isPresent()) {
             pending.get().confirm(sides.actorIsBuyer(), now);
             complete(pending.get(), sides, roomId, product, reservationId);
         } else {

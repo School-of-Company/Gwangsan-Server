@@ -37,12 +37,6 @@ public final class TradeComplete {
                 !sides.actorIsBuyer(), null, null);
     }
 
-    /** 게시글 작성자가 대기 요청 없이 호출하면 요청 단계 없이 완료된 거래를 만든다. */
-    public static TradeComplete completeByAuthor(long productId, TradeSides sides, LocalDateTime now) {
-        return new TradeComplete(null, productId, sides.buyerId(), sides.sellerId(), TradeStatus.COMPLETED,
-                !sides.actorIsBuyer(), null, now);
-    }
-
     /** 요청을 만든 쪽과 호출자의 역할이 같으면 본인 요청을 스스로 확정하려는 것이다. */
     public boolean isRequestedBy(boolean actorIsBuyer) {
         return actorIsBuyer != requestedBySeller;
@@ -52,12 +46,6 @@ public final class TradeComplete {
         if (isRequestedBy(actorIsBuyer)) {
             throw new TradeAlreadyCompleteRequestException();
         }
-        this.status = TradeStatus.COMPLETED;
-        this.completedAt = now;
-    }
-
-    /** 게시글 작성자는 대기 요청을 누가 만들었든 확정할 수 있다. */
-    public void confirmByAuthor(LocalDateTime now) {
         this.status = TradeStatus.COMPLETED;
         this.completedAt = now;
     }
