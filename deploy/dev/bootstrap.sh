@@ -9,6 +9,7 @@ dir=/opt/gwangsan
 here=$(cd "$(dirname "$0")" && pwd)
 install -d -m 750 -o ubuntu -g ubuntu "$dir"
 install -m 640 -o ubuntu -g ubuntu "$here/compose.yaml" "$dir/compose.yaml"
+install -m 644 -o ubuntu -g ubuntu "$here/Caddyfile" "$dir/Caddyfile"
 
 secret() { openssl rand -hex 32; }
 

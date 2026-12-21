@@ -1,0 +1,5 @@
+# GSMSV 가 TLS 를 끝내고 이 포트(호스트 8000)로 넘긴다. 앱은 API 도메인 하나로 REST 와 socket.io 를 같이 쓴다.
+:80 {
+	reverse_proxy /socket.io/* gwangsan-chat:3000
+	reverse_proxy gwangsan-api:8080
+}
