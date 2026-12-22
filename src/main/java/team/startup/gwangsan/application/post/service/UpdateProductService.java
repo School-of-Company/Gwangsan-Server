@@ -10,11 +10,9 @@ import team.startup.gwangsan.application.post.port.out.ProductImagePort;
 import team.startup.gwangsan.application.post.port.out.ProductPort;
 import team.startup.gwangsan.application.post.port.out.TradeStatusPort;
 import team.startup.gwangsan.domain.post.exception.NotFoundProductException;
-import team.startup.gwangsan.domain.post.exception.ProductNotEditableException;
 import team.startup.gwangsan.domain.post.model.Product;
 
 import java.util.List;
-import java.util.Objects;
 import java.util.Set;
 
 @Service
@@ -33,14 +31,11 @@ public class UpdateProductService implements UpdateProductUseCase {
         Product product = productPort.lockActive(command.productId())
                 .orElseThrow(NotFoundProductException::new);
         List<Long> imageIds = command.imageIds() != null ? command.imageIds() : List.of();
-        boolean termsChanged = !Objects.equals(product.getGwangsan(), command.gwangsan())
-                || product.getMode() != command.mode() || product.getType() != command.type();
         product.update(command.actorId(), command.type(), command.mode(), command.title(),
                 command.description(), command.gwangsan(), imageIds);
-        // 상대가 이미 동의(완료 요청)한 조건을 바꾼 뒤 확정하지 못하게, 대기 요청이 있으면 거래 조건 변경을 막는다.
-        if (termsChanged && tradeStatusPort.hasPendingCompletion(product.getId())) {
-            throw new ProductNotEditableException();
-        }
+        // 상대가 동의(완료 요청)한 내용이 바뀌므로 대기 요청을 무효로 하고 다시 동의를 받게 한다.
+        // ponytail: 실제로 바뀐 필드가 없어도 저장하면 무효로 한다. 앱이 변경 없이 저장을 자주 보내면 비교를 추가한다.
+        tradeStatusPort.invalidatePendingCompletions(product.getId());
         imageAssetPort.requireExisting(imageIds);
 
         productPort.save(product);

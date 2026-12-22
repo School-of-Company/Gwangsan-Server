@@ -82,7 +82,7 @@ PLACE_ID_REQUIRED_FOR_PLACE_ADMIN	400	지점 관리자 지정 시 지점 ID는 �
 PLACE_MISMATCH	403	게시글과 회원의 지역이 일치하지 않습니다.
 PLACE_NOT_FOUND	404	장소가 존재하지 않습니다.
 PRODUCT_ALREADY_RESERVATION	400	이미 예약된 상품입니다.
-PRODUCT_NOT_EDITABLE	409	예약 중이거나 거래 완료 요청·완료된 게시글은 수정할 수 없습니다.
+PRODUCT_NOT_EDITABLE	409	예약 중이거나 거래가 완료된 게시글은 수정할 수 없습니다.
 PRODUCT_NOT_ONGOING	400	진행 중인 상품만 예약할 수 있습니다.
 PRODUCT_NOT_RESERVATION	400	예약되지 않은 상품입니다.
 RESERVATION_PARTICIPANT_ONLY	403	예약자 또는 상품 등록자만 예약을 취소할 수 있습니다.
@@ -97,5 +97,6 @@ TRADE_ALREADY_COMPLETE	409	이미 거래 완료된 상품입니다.
 TRADE_ALREADY_COMPLETE_REQUEST	409	이미 거래 완료 요청한 상품입니다.
 TRADE_COMPLETE_WITHOUT_CHATTING	400	채팅을 하지 않은 상품은 거래 완료할 수 없습니다.
 TRADE_PARTICIPANT_ONLY	403	거래 당사자만 요청할 수 있습니다.
+TRADE_TERMS_CHANGED	409	게시글 내용이 바뀌었습니다. 다시 확인한 뒤 거래 완료를 요청해 주세요.
 UNAUTHORIZED	401	닉네임 또는 비밀번호가 잘못되었습니다.
 UNAUTHORIZED_NOTICE_ACCESS	403	공지 작성자만 수정할 수 있습니다.

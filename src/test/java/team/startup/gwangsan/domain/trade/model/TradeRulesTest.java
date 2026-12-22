@@ -54,7 +54,7 @@ class TradeRulesTest {
         @Test
         @DisplayName("요청한 쪽 역할을 requestedBySeller 로 남긴다")
         void it_records_requester_role() {
-            TradeComplete bySeller = TradeComplete.request(10L, new TradeSides(OTHER, OWNER, false));
+            TradeComplete bySeller = TradeComplete.request(10L, new TradeSides(OTHER, OWNER, false), 100);
 
             assertThat(bySeller.status()).isEqualTo(TradeStatus.PENDING);
             assertThat(bySeller.requestedBySeller()).isTrue();
@@ -65,7 +65,7 @@ class TradeRulesTest {
         @Test
         @DisplayName("상대방이 확정하면 COMPLETED 와 완료 시각을 갖는다")
         void it_confirms_by_counterpart() {
-            TradeComplete pending = TradeComplete.request(10L, new TradeSides(OTHER, OWNER, false));
+            TradeComplete pending = TradeComplete.request(10L, new TradeSides(OTHER, OWNER, false), 100);
             LocalDateTime now = LocalDateTime.of(2026, 3, 1, 12, 0);
 
             pending.confirm(true, now);
@@ -77,7 +77,7 @@ class TradeRulesTest {
         @Test
         @DisplayName("본인이 만든 요청을 확정하면 TradeAlreadyCompleteRequestException 을 던지고 상태를 바꾸지 않는다")
         void it_rejects_self_confirm() {
-            TradeComplete pending = TradeComplete.request(10L, new TradeSides(OTHER, OWNER, false));
+            TradeComplete pending = TradeComplete.request(10L, new TradeSides(OTHER, OWNER, false), 100);
 
             assertThatThrownBy(() -> pending.confirm(false, LocalDateTime.now()))
                     .isInstanceOf(TradeAlreadyCompleteRequestException.class);
@@ -85,9 +85,20 @@ class TradeRulesTest {
         }
 
         @Test
+        @DisplayName("옮길 광산은 동의 광산과 같을 때 현재 가격이고, 다르면 TradeTermsChangedException 이다. 이전 요청(null)은 현재 가격이다")
+        void it_checks_agreed_gwangsan() {
+            TradeComplete agreed = TradeComplete.request(10L, new TradeSides(OTHER, OWNER, false), 100);
+            TradeComplete legacy = new TradeComplete(1L, 10L, OTHER, OWNER, TradeStatus.PENDING, false, null, null);
+
+            assertThat(agreed.amountToTransfer(100)).isEqualTo(100);
+            assertThatThrownBy(() -> agreed.amountToTransfer(200)).isInstanceOf(TradeTermsChangedException.class);
+            assertThat(legacy.amountToTransfer(200)).isEqualTo(200);
+        }
+
+        @Test
         @DisplayName("요청자가 아닌 쪽의 요청 취소는 NotTradeCompleteRequesterException 이다")
         void it_rejects_withdraw_by_counterpart() {
-            TradeComplete pending = TradeComplete.request(10L, new TradeSides(OTHER, OWNER, true));
+            TradeComplete pending = TradeComplete.request(10L, new TradeSides(OTHER, OWNER, true), 100);
 
             pending.validateWithdrawableBy(true);
             assertThatThrownBy(() -> pending.validateWithdrawableBy(false))

@@ -6,7 +6,6 @@ import team.startup.gwangsan.application.trade.data.CompletedTrade;
 import team.startup.gwangsan.application.trade.data.TradeStateKey;
 import team.startup.gwangsan.application.trade.data.TradeStateSnapshot;
 import team.startup.gwangsan.application.trade.port.in.CompletedTradeQuery;
-import team.startup.gwangsan.application.trade.port.in.PendingTradeCompletionQuery;
 import team.startup.gwangsan.application.trade.port.in.TradeStateQuery;
 import team.startup.gwangsan.application.trade.port.out.TradeCompletePort;
 import team.startup.gwangsan.application.trade.port.out.TradeProductPort;
@@ -19,7 +18,7 @@ import java.util.Optional;
  */
 @Service
 @RequiredArgsConstructor
-public class TradeStateService implements TradeStateQuery, CompletedTradeQuery, PendingTradeCompletionQuery {
+public class TradeStateService implements TradeStateQuery, CompletedTradeQuery {
 
     private final TradeProductPort tradeProductPort;
     private final TradeCompletePort tradeCompletePort;
@@ -36,10 +35,5 @@ public class TradeStateService implements TradeStateQuery, CompletedTradeQuery, 
     public Optional<CompletedTrade> query(long productId) {
         return tradeCompletePort.findCompleted(productId)
                 .map(t -> new CompletedTrade(t.id(), t.buyerId(), t.sellerId(), t.completedAt()));
-    }
-
-    @Override
-    public boolean existsPending(long productId) {
-        return tradeCompletePort.existsPending(productId);
     }
 }

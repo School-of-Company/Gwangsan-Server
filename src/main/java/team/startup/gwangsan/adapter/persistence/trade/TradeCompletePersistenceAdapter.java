@@ -66,6 +66,7 @@ public class TradeCompletePersistenceAdapter implements TradeCompletePort {
                 .seller(member(tradeComplete.sellerId()))
                 .status(tradeComplete.status())
                 .requestedBySeller(tradeComplete.requestedBySeller())
+                .agreedGwangsan(tradeComplete.agreedGwangsan())
                 .build();
         if (tradeComplete.completedAt() != null) {
             entity.updateCompletedAt(tradeComplete.completedAt());
@@ -94,13 +95,15 @@ public class TradeCompletePersistenceAdapter implements TradeCompletePort {
     }
 
     @Override
-    public boolean existsPending(long productId) {
-        return tradeCompleteJpaRepository.existsByProductIdAndStatus(productId, TradeStatus.PENDING);
+    public List<TradeComplete> findAllPending(long productId) {
+        return tradeCompleteJpaRepository.findAllByProductIdAndStatus(productId, TradeStatus.PENDING).stream()
+                .map(TradeCompletePersistenceAdapter::toDomain)
+                .toList();
     }
 
     static TradeComplete toDomain(TradeCompleteJpaEntity e) {
         return new TradeComplete(e.getId(), e.getProduct().getId(), e.getBuyer().getId(), e.getSeller().getId(),
-                e.getStatus(), e.isRequestedBySeller(), e.getCreatedAt(), e.getCompletedAt());
+                e.getStatus(), e.isRequestedBySeller(), e.getCreatedAt(), e.getCompletedAt(), e.getAgreedGwangsan());
     }
 
     private Product product(long productId) {

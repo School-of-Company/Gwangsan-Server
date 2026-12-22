@@ -29,5 +29,6 @@ public interface TradeCompletePort {
     /** 확정 후 같은 상품에 남은 다른 대기 요청을 지운다. 확정한 요청은 update 로 이미 COMPLETED 여야 한다. */
     void deleteOtherPending(long productId);
 
-    boolean existsPending(long productId);
+    /** 상품에 걸린 모든 대기 요청(상대가 여럿일 수 있다). */
+    List<TradeComplete> findAllPending(long productId);
 }

@@ -165,30 +165,29 @@ class ProductCommandServiceTest {
         }
 
         @Test
-        @DisplayName("거래 완료 요청이 대기 중이면 가격 변경은 ProductNotEditableException 이며 저장하지 않는다")
-        void it_rejects_price_change_with_pending_completion() {
-            Product product = product(10L, ProductStatus.ONGOING);
-            when(productPort.lockActive(7L)).thenReturn(Optional.of(product));
-            when(tradeStatusPort.hasPendingCompletion(7L)).thenReturn(true);
-
-            assertThatThrownBy(() -> service().execute(new UpdateProductCommand(10L, 7L, Type.OBJECT, Mode.GIVER,
-                    "제목", "설명", 9000, List.of(4L)))).isInstanceOf(ProductNotEditableException.class);
-
-            verify(productPort, never()).save(any());
-            verifyNoInteractions(productImagePort, imageAssetPort);
-        }
-
-        @Test
-        @DisplayName("거래 완료 요청이 대기 중이어도 가격·유형이 같으면 제목·설명은 수정한다")
-        void it_allows_text_edit_with_pending_completion() {
+        @DisplayName("수정하면 대기 중인 거래 완료 요청을 무효로 해 상대가 다시 동의하게 한다")
+        void it_invalidates_pending_completions() {
             Product product = product(10L, ProductStatus.ONGOING);
             when(productPort.lockActive(7L)).thenReturn(Optional.of(product));
 
             service().execute(new UpdateProductCommand(10L, 7L, Type.OBJECT, Mode.GIVER,
-                    "새 제목", "새 설명", 5000, List.of(4L)));
+                    "새 제목", "새 설명", 9000, List.of(4L)));
 
+            InOrder order = inOrder(productPort, tradeStatusPort);
+            order.verify(productPort).lockActive(7L);
+            order.verify(tradeStatusPort).invalidatePendingCompletions(7L);
             verify(productPort).save(product);
-            verify(tradeStatusPort, never()).hasPendingCompletion(any());
+        }
+
+        @Test
+        @DisplayName("수정이 거절되면 대기 요청을 건드리지 않는다")
+        void it_keeps_pending_when_rejected() {
+            when(productPort.lockActive(7L)).thenReturn(Optional.of(product(99L, ProductStatus.ONGOING)));
+
+            assertThatThrownBy(() -> service().execute(new UpdateProductCommand(10L, 7L, Type.OBJECT, Mode.GIVER,
+                    "t", "d", 1, List.of()))).isInstanceOf(ForbiddenProductException.class);
+
+            verifyNoInteractions(tradeStatusPort);
         }
     }
 

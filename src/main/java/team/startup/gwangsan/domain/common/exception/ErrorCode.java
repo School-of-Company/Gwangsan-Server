@@ -54,7 +54,7 @@ public enum ErrorCode {
     PRODUCT_NOT_RESERVATION(400, "예약되지 않은 상품입니다."),
     RESERVATION_PARTICIPANT_ONLY(403, "예약자 또는 상품 등록자만 예약을 취소할 수 있습니다."),
     INAPPROPRIATE_CONTENT(400, "부적절한 내용이 포함되어 있습니다."),
-    PRODUCT_NOT_EDITABLE(409, "예약 중이거나 거래 완료 요청·완료된 게시글은 수정할 수 없습니다."),
+    PRODUCT_NOT_EDITABLE(409, "예약 중이거나 거래가 완료된 게시글은 수정할 수 없습니다."),
     INVALID_PRODUCT_GWANGSAN(400, "게시글 광산은 0 이상이어야 합니다."),
 
     // image
@@ -126,6 +126,7 @@ public enum ErrorCode {
     NOT_TRADE_COMPLETE_REQUESTER(403, "거래 완료 요청자가 아닙니다."),
     TRADE_ALREADY_COMPLETE(409, "이미 거래 완료된 상품입니다."),
     TRADE_ALREADY_COMPLETE_REQUEST(409, "이미 거래 완료 요청한 상품입니다."),
+    TRADE_TERMS_CHANGED(409, "게시글 내용이 바뀌었습니다. 다시 확인한 뒤 거래 완료를 요청해 주세요."),
     TRADE_COMPLETE_WITHOUT_CHATTING(400, "채팅을 하지 않은 상품은 거래 완료할 수 없습니다."),
     SELLER_NOT_TRADE_COMPLETED(400, "아직 판매자가 거래 완료를 하지 않았습니다."),
     ALREADY_TRADE_CANCEL_REQUEST(409, "이미 거래 철회 요청된 거래입니다."),

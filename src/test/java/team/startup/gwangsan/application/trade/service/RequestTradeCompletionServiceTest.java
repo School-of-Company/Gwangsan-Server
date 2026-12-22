@@ -21,6 +21,7 @@ import team.startup.gwangsan.domain.post.exception.ReservationParticipantOnlyExc
 import team.startup.gwangsan.domain.trade.exception.CannotSelectSelfException;
 import team.startup.gwangsan.domain.trade.exception.TradeAlreadyCompleteException;
 import team.startup.gwangsan.domain.trade.exception.TradeAlreadyCompleteRequestException;
+import team.startup.gwangsan.domain.trade.exception.TradeTermsChangedException;
 import team.startup.gwangsan.domain.trade.exception.TradeCompleteWithoutChattingException;
 import team.startup.gwangsan.domain.trade.model.*;
 
@@ -143,7 +144,7 @@ class RequestTradeCompletionServiceTest {
         when(tradeCompletePort.create(any())).thenAnswer(inv -> {
             TradeComplete t = inv.getArgument(0);
             return new TradeComplete(9L, t.productId(), t.buyerId(), t.sellerId(), t.status(), t.requestedBySeller(),
-                    CREATED_AT, t.completedAt());
+                    CREATED_AT, t.completedAt(), t.agreedGwangsan());
         });
     }
 
@@ -331,6 +332,52 @@ class RequestTradeCompletionServiceTest {
             verify(tradeCompletePort, never()).update(any());
             verify(tradeMemberPort, never()).transferForCompletion(anyLong(), anyLong(), anyInt(), anyLong());
             verifyNoInteractions(tradePushPort, tradeStatusPort, tradeAlertPort);
+        }
+    }
+
+    @Nested
+    @DisplayName("동의한 광산은")
+    class Describe_agreed_gwangsan {
+
+        @Test
+        @DisplayName("요청을 만들 때 현재 상품 광산을 함께 저장한다")
+        void it_stores_agreed_gwangsan_on_request() {
+            givenProduct(ProductPhase.ONGOING);
+            givenChat(BUYER);
+            when(tradeCompletePort.findPending(PRODUCT, BUYER, SELLER)).thenReturn(Optional.empty());
+            givenCreateReturnsSaved();
+
+            execute(BUYER, SELLER);
+
+            ArgumentCaptor<TradeComplete> created = ArgumentCaptor.forClass(TradeComplete.class);
+            verify(tradeCompletePort).create(created.capture());
+            assertThat(created.getValue().agreedGwangsan()).isEqualTo(GWANGSAN);
+        }
+
+        @Test
+        @DisplayName("화면에서 본 광산이 현재 가격과 다르면 TradeTermsChangedException 이며 아무것도 만들지 않는다")
+        void it_rejects_stale_expected_gwangsan() {
+            givenProduct(ProductPhase.ONGOING);
+
+            assertThatThrownBy(() -> service.execute(new TradeCompletionCommand(BUYER, PRODUCT, SELLER, GWANGSAN - 1)))
+                    .isInstanceOf(TradeTermsChangedException.class);
+            verify(tradeCompletePort, never()).create(any());
+            verify(tradeCompletePort, never()).update(any());
+            verifyNoInteractions(tradeMemberPort, tradeStatusPort);
+        }
+
+        @Test
+        @DisplayName("저장된 동의 광산과 현재 가격이 다르면 확정하지 않는다")
+        void it_rejects_confirm_when_agreed_differs() {
+            givenProduct(ProductPhase.ONGOING);
+            givenChat(SELLER);
+            TradeComplete pending = new TradeComplete(7L, PRODUCT, BUYER, SELLER, TradeStatus.PENDING, false,
+                    CREATED_AT, null, GWANGSAN - 500);
+            when(tradeCompletePort.findPending(PRODUCT, BUYER, SELLER)).thenReturn(Optional.of(pending));
+
+            assertThatThrownBy(() -> execute(SELLER, BUYER)).isInstanceOf(TradeTermsChangedException.class);
+            verify(tradeProductPort, never()).complete(anyLong());
+            verify(tradeMemberPort, never()).transferForCompletion(anyLong(), anyLong(), anyInt(), anyLong());
         }
     }
 }

@@ -11,6 +11,7 @@ import team.startup.gwangsan.application.trade.port.in.RequestTradeCompletionUse
 import team.startup.gwangsan.application.trade.port.out.*;
 import team.startup.gwangsan.domain.trade.exception.CannotSelectSelfException;
 import team.startup.gwangsan.domain.trade.exception.TradeCompleteWithoutChattingException;
+import team.startup.gwangsan.domain.trade.exception.TradeTermsChangedException;
 import team.startup.gwangsan.domain.trade.model.TradeComplete;
 import team.startup.gwangsan.domain.trade.model.TradeProduct;
 import team.startup.gwangsan.domain.trade.model.TradeSides;
@@ -56,6 +57,9 @@ public class RequestTradeCompletionService implements RequestTradeCompletionUseC
 
         TradeProduct product = tradeProductPort.lockActive(command.productId());
         product.validateNotCompleted();
+        if (command.expectedGwangsan() != null && command.expectedGwangsan() != product.gwangsan()) {
+            throw new TradeTermsChangedException();
+        }
         tradeMemberPort.requireMember(otherMemberId);
 
         TradeSides sides = product.sides(actorId, otherMemberId);
@@ -80,9 +84,10 @@ public class RequestTradeCompletionService implements RequestTradeCompletionUseC
     }
 
     private void complete(TradeComplete trade, TradeSides sides, long roomId, TradeProduct product, Long reservationId) {
+        int amount = trade.amountToTransfer(product.gwangsan());
         tradeProductPort.complete(product.productId());
         tradeCompletePort.update(trade);
-        tradeMemberPort.transferForCompletion(sides.buyerId(), sides.sellerId(), product.gwangsan(), trade.id());
+        tradeMemberPort.transferForCompletion(sides.buyerId(), sides.sellerId(), amount, trade.id());
         if (reservationId != null) {
             tradeReservationPort.completeReservation(reservationId);
         }
@@ -97,7 +102,7 @@ public class RequestTradeCompletionService implements RequestTradeCompletionUseC
     }
 
     private void request(TradeSides sides, long roomId, TradeProduct product, long receiverId) {
-        TradeComplete created = tradeCompletePort.create(TradeComplete.request(product.productId(), sides));
+        TradeComplete created = tradeCompletePort.create(TradeComplete.request(product.productId(), sides, product.gwangsan()));
 
         tradeAlertPort.recordCompletionRequested(product.productId(), created.buyerId(), created.sellerId(), receiverId);
 
