@@ -45,7 +45,7 @@ class TradeAlertBridgeTest {
     @Mock private ApplicationEventPublisher applicationEventPublisher;
 
     @Test
-    void it_records_completion_request_alert_with_legacy_wording_without_async_event() {
+    void it_records_completion_request_alert_with_buyer_as_requester_without_async_event() {
         when(productSnapshotQuery.get(100L)).thenReturn(new ProductSnapshot(100L, 1L, "상품", "설명", 700,
                 Type.OBJECT, Mode.GIVER, ProductStatus.ONGOING));
         when(memberAccountQuery.findById(2L)).thenReturn(Optional.of(
@@ -55,9 +55,24 @@ class TradeAlertBridgeTest {
 
         ArgumentCaptor<RecordAlertCommand> command = ArgumentCaptor.forClass(RecordAlertCommand.class);
         verify(recordAlertUseCase).record(command.capture());
-        assertThat(command.getValue().alert()).isEqualTo(Alert.otherMemberTradeComplete(100L, 1L, "상품", "구매자"));
+        assertThat(command.getValue().alert()).isEqualTo(Alert.otherMemberTradeComplete(100L, 2L, "상품", "구매자"));
         assertThat(command.getValue().recipientMemberIds()).containsExactly(1L);
         verifyNoInteractions(applicationEventPublisher);
+    }
+
+    @Test
+    void it_records_completion_request_alert_with_seller_as_requester_when_buyer_receives() {
+        when(productSnapshotQuery.get(100L)).thenReturn(new ProductSnapshot(100L, 1L, "상품", "설명", 700,
+                Type.OBJECT, Mode.GIVER, ProductStatus.ONGOING));
+        when(memberAccountQuery.findById(1L)).thenReturn(Optional.of(
+                new MemberAccount(1L, "판매자", "010", "hash", MemberRole.ROLE_USER, MemberStatus.ACTIVE)));
+
+        bridge.recordCompletionRequested(100L, 2L, 1L, 2L);
+
+        ArgumentCaptor<RecordAlertCommand> command = ArgumentCaptor.forClass(RecordAlertCommand.class);
+        verify(recordAlertUseCase).record(command.capture());
+        assertThat(command.getValue().alert()).isEqualTo(Alert.otherMemberTradeComplete(100L, 1L, "상품", "판매자"));
+        assertThat(command.getValue().recipientMemberIds()).containsExactly(2L);
     }
 
     @Test
