@@ -13,11 +13,6 @@ public record TradeProduct(long productId, long ownerId, boolean ownerIsSeller, 
         }
     }
 
-    /** 게시글 작성자는 상대 확인 없이 거래를 즉시 완료할 수 있다. */
-    public boolean isOwnedBy(long memberId) {
-        return ownerId == memberId;
-    }
-
     public boolean reserved() {
         return phase == ProductPhase.RESERVED;
     }

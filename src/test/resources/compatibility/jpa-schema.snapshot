@@ -305,6 +305,7 @@ table tbl_trade_cancel_image
   fk (image_id) -> tbl_image
   fk (trade_cancel_id) -> tbl_trade_cancel
 table tbl_trade_complete
+  column agreed_gwangsan integer null
   column buyer_id bigint not-null
   column completed_at datetime(6) null
   column created_at datetime(6) not-null

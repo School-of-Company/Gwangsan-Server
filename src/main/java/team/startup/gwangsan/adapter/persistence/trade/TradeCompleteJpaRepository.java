@@ -36,6 +36,8 @@ public interface TradeCompleteJpaRepository extends JpaRepository<TradeCompleteJ
 
     void deleteByProductAndStatus(Product product, TradeStatus tradeStatus);
 
+    List<TradeCompleteJpaEntity> findAllByProductIdAndStatus(Long productId, TradeStatus tradeStatus);
+
     @Modifying(clearAutomatically = true)
     @Query("UPDATE TradeCompleteJpaEntity t SET t.buyer = :dummy WHERE t.buyer = :target")
     void reassignBuyer(@Param("target") MemberJpaEntity target, @Param("dummy") MemberJpaEntity dummy);

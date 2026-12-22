@@ -79,6 +79,7 @@ class TradeCancelRefundAmountIntegrationTest {
 
     @MockitoBean private DeviceTokenRepository deviceTokenRepository;
     @MockitoBean private ProductImageAssetPort productImageAssetPort;
+    @MockitoBean private team.startup.gwangsan.application.post.port.out.TradeStatusPort postTradeStatusPort;
 
     @Autowired private RequestTradeCompletionService requestTradeCompletionService;
     @Autowired private UpdateProductService updateProductService;
@@ -94,6 +95,7 @@ class TradeCancelRefundAmountIntegrationTest {
         Fixture f = fixture(ORIGINAL_PRICE, 10_001L);
 
         // 1. 거래 완료 (3,000 광산: buyer -3,000, seller +3,000)
+        requestTradeCompletionService.execute(new TradeCompletionCommand(f.buyerId, f.productId, f.sellerId));
         requestTradeCompletionService.execute(new TradeCompletionCommand(f.sellerId, f.productId, f.buyerId));
         assertThat(gwangsanOf(f.buyerId)).isEqualTo(INITIAL_BALANCE - ORIGINAL_PRICE);
         assertThat(gwangsanOf(f.sellerId)).isEqualTo(INITIAL_BALANCE + ORIGINAL_PRICE);
@@ -132,6 +134,7 @@ class TradeCancelRefundAmountIntegrationTest {
         Fixture f = fixture(0, 20_001L);
 
         // 1. 0광산 거래 완료
+        requestTradeCompletionService.execute(new TradeCompletionCommand(f.buyerId, f.productId, f.sellerId));
         requestTradeCompletionService.execute(new TradeCompletionCommand(f.sellerId, f.productId, f.buyerId));
         assertThat(gwangsanOf(f.buyerId)).isEqualTo(INITIAL_BALANCE);
         assertThat(gwangsanOf(f.sellerId)).isEqualTo(INITIAL_BALANCE);

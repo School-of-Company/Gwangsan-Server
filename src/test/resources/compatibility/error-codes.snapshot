@@ -97,5 +97,6 @@ TRADE_ALREADY_COMPLETE	409	이미 거래 완료된 상품입니다.
 TRADE_ALREADY_COMPLETE_REQUEST	409	이미 거래 완료 요청한 상품입니다.
 TRADE_COMPLETE_WITHOUT_CHATTING	400	채팅을 하지 않은 상품은 거래 완료할 수 없습니다.
 TRADE_PARTICIPANT_ONLY	403	거래 당사자만 요청할 수 있습니다.
+TRADE_TERMS_CHANGED	409	게시글 내용이 바뀌었습니다. 다시 확인한 뒤 거래 완료를 요청해 주세요.
 UNAUTHORIZED	401	닉네임 또는 비밀번호가 잘못되었습니다.
 UNAUTHORIZED_NOTICE_ACCESS	403	공지 작성자만 수정할 수 있습니다.
