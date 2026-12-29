@@ -62,6 +62,8 @@ matches, attach none — a wrong label is worse than no label, and an undefined 
 ## 검토한 대안
 ## 파일별 리뷰 포인트
 - 🔴 `path/to/file` — what to look at
+
+Closes #<number>
 ```
 
 - Keep it short: one to three sentences or bullets per section. Explain the reason, don't retell the diff
@@ -70,6 +72,12 @@ matches, attach none — a wrong label is worse than no label, and an undefined 
 - **파일별 리뷰 포인트**: you judge each file's risk from the diff and sort 🔴 first.
   🔴 data, security, public API, migration · 🟡 logic change · 🟢 docs, tests, renames.
   Group trivial 🟢 files into one line
+- **Issue line**: end the body with one line per issue, in plain text — GitHub doesn't link it in backticks.
+  Take the number from the request, the branch name or the commits, then read it with `gh issue view`.
+  `Closes #<number>` when nothing in the issue is left to do after this PR, `Related #<number>` when
+  something is. No issue: no line
+- **Several PRs for one issue**: `Closes` goes only in the last PR you open, `Related` in the others. Merging
+  that PR closes the issue, so while the others are open, say right above `Closes` that it merges last
 - Korean 합쇼체: `~하였습니다`, `~되었습니다`, `~추가하였습니다`
 - No AI signature: no `🤖 Generated with [Claude Code]…` footer and no `Co-Authored-By` line in the body
 - Describe only what you ran. If the body says tests pass, run the project's test command first (the
