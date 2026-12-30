@@ -23,7 +23,7 @@ public class TradeCompletionController {
 
     @PostMapping("/trade")
     public ResponseEntity<Void> tradeRequest(ActorContext actor, @RequestBody @Valid RequestTradeCompleteRequest request) {
-        requestTradeCompletionUseCase.execute(new TradeCompletionCommand(actor.memberId(), request.productId(), request.otherMemberId()));
+        requestTradeCompletionUseCase.execute(new TradeCompletionCommand(actor.memberId(), request.productId(), request.otherMemberId(), request.gwangsan()));
         return ResponseEntity.status(HttpStatus.NO_CONTENT).build();
     }
 

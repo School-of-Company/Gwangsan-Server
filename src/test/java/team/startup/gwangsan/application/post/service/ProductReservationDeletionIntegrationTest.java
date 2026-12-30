@@ -82,6 +82,9 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 @DisplayName("MariaDB 예약과 작성자 삭제 직렬화 통합 테스트")
 class ProductReservationDeletionIntegrationTest {
 
+    @org.springframework.test.context.bean.override.mockito.MockitoBean
+    private team.startup.gwangsan.application.trade.port.in.InvalidatePendingTradeCompletionUseCase invalidatePendingTradeCompletionUseCase;
+
     @Container
     static final MariaDBContainer<?> mariadb = new MariaDBContainer<>("mariadb:11.4");
 

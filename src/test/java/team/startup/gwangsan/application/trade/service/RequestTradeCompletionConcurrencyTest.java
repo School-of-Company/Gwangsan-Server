@@ -103,33 +103,42 @@ class RequestTradeCompletionConcurrencyTest {
     @Autowired private PlatformTransactionManager transactionManager;
 
     @Test
-    @DisplayName("작성자인 판매자의 동시 요청은 한 번만 완료하고 광산도 한 번만 이동한다")
-    void seller_concurrent_requests_complete_once() throws Exception {
+    @DisplayName("작성자인 판매자의 동시 요청도 즉시 완료하지 않고 PENDING 하나와 완료 요청 알림 하나만 만든다")
+    void seller_concurrent_requests_create_single_pending() throws Exception {
         Fixture fixture = fixture(false);
 
         Map<String, Long> results = raceWhileProductLocked(fixture.productId(),
                 () -> requestTradeCompletionService.execute(
                         new TradeCompletionCommand(fixture.sellerId(), fixture.productId(), fixture.buyerId())));
 
-        assertThat(results).containsOnlyKeys("OK", TradeAlreadyCompleteException.class.getSimpleName());
+        assertThat(results).containsOnlyKeys("OK", TradeAlreadyCompleteRequestException.class.getSimpleName());
         assertThat(results.get("OK")).isEqualTo(1L);
+        assertThat(countTrades(fixture.productId(), TradeStatus.PENDING)).isEqualTo(1);
+        assertThat(countTrades(fixture.productId(), TradeStatus.COMPLETED)).isZero();
+        assertThat(requestAlerts(fixture.productId())).isEqualTo(1);
+        assertThat(gwangsanOf(fixture.buyerId())).isEqualTo(BALANCE);
+        assertThat(gwangsanOf(fixture.sellerId())).isEqualTo(BALANCE);
+
+        requestTradeCompletionService.execute(
+                new TradeCompletionCommand(fixture.buyerId(), fixture.productId(), fixture.sellerId()));
+
         assertCompletedOnce(fixture);
-        // 요청 단계가 없으므로 완료 요청 알림을 만들지 않는다.
-        assertThat(requestAlerts(fixture.productId())).isZero();
     }
 
     @Test
-    @DisplayName("작성자의 기존 PENDING 동시 확정도 광산을 한 번만 이동한다")
-    void seller_concurrent_confirms_own_pending_once() throws Exception {
+    @DisplayName("작성자는 자신의 PENDING 을 확정할 수 없어 동시 호출이 모두 거절되고 광산은 이동하지 않는다")
+    void seller_cannot_confirm_own_pending() throws Exception {
         Fixture fixture = fixture(true);
 
         Map<String, Long> results = raceWhileProductLocked(fixture.productId(),
                 () -> requestTradeCompletionService.execute(
                         new TradeCompletionCommand(fixture.sellerId(), fixture.productId(), fixture.buyerId())));
 
-        assertThat(results).containsOnlyKeys("OK", TradeAlreadyCompleteException.class.getSimpleName());
-        assertThat(results.get("OK")).isEqualTo(1L);
-        assertCompletedOnce(fixture);
+        assertThat(results).containsOnlyKeys(TradeAlreadyCompleteRequestException.class.getSimpleName());
+        assertThat(countTrades(fixture.productId(), TradeStatus.PENDING)).isEqualTo(1);
+        assertThat(countTrades(fixture.productId(), TradeStatus.COMPLETED)).isZero();
+        assertThat(gwangsanOf(fixture.buyerId())).isEqualTo(BALANCE);
+        assertThat(gwangsanOf(fixture.sellerId())).isEqualTo(BALANCE);
     }
 
     @Test

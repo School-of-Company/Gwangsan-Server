@@ -51,8 +51,13 @@ public class TradeCompleteJpaEntity {
     @Column(name = "requested_by_seller", nullable = false)
     private boolean requestedBySeller;
 
+    @Column(name = "agreed_gwangsan")
+    private Integer agreedGwangsan;
+
     @Builder
-    public TradeCompleteJpaEntity(Product product, MemberJpaEntity buyer, MemberJpaEntity seller, TradeStatus status, boolean requestedBySeller) {
+    public TradeCompleteJpaEntity(Product product, MemberJpaEntity buyer, MemberJpaEntity seller, TradeStatus status, boolean requestedBySeller,
+                                  Integer agreedGwangsan) {
+        this.agreedGwangsan = agreedGwangsan;
         this.product = product;
         this.buyer = buyer;
         this.seller = seller;

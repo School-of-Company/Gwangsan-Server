@@ -146,13 +146,14 @@ class TradeAlertAtomicityIntegrationTest {
     }
 
     @Nested
-    @DisplayName("게시글 작성자의 즉시 완료는")
+    @DisplayName("게시글 작성자의 확정은")
     class Describe_author_completion {
 
         @Test
         @DisplayName("COMPLETED 거래·상품 완료·잔액 1회 이동을 커밋하고, 알림함 기록 없이 커밋 후 푸시와 상태 전달만 한다")
         void it_completes_and_pushes_after_commit() {
             Fixture f = fixture(null);
+            requestTradeCompletionService.execute(new TradeCompletionCommand(f.buyerId, f.productId, f.sellerId));
             int alertsBefore = totalAlerts();
 
             requestTradeCompletionService.execute(new TradeCompletionCommand(f.sellerId, f.productId, f.buyerId));
@@ -167,7 +168,7 @@ class TradeAlertAtomicityIntegrationTest {
             // TRADE_COMPLETE 알림함 기록은 신규로 만들지 않는다(확정 정책).
             assertThat(totalAlerts()).isEqualTo(alertsBefore);
             assertThat(afterCommit.pushes(f.productId)).isEqualTo(1);
-            assertThat(afterCommit.statusChanges(f.productId)).containsExactly(true);
+            assertThat(afterCommit.statusChanges(f.productId)).containsExactly(false, true);
         }
     }
 

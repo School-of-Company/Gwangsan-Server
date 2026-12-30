@@ -2,6 +2,7 @@ package team.startup.gwangsan.domain.trade.model;
 
 import team.startup.gwangsan.domain.trade.exception.NotTradeCompleteRequesterException;
 import team.startup.gwangsan.domain.trade.exception.TradeAlreadyCompleteRequestException;
+import team.startup.gwangsan.domain.trade.exception.TradeTermsChangedException;
 
 import java.time.LocalDateTime;
 
@@ -19,9 +20,18 @@ public final class TradeComplete {
     private final LocalDateTime createdAt;
     private TradeStatus status;
     private LocalDateTime completedAt;
+    /** 요청 시점에 동의한 광산. 이 값이 생기기 전의 요청은 null 이다. */
+    private final Integer agreedGwangsan;
 
     public TradeComplete(Long id, long productId, long buyerId, long sellerId, TradeStatus status,
                          boolean requestedBySeller, LocalDateTime createdAt, LocalDateTime completedAt) {
+        this(id, productId, buyerId, sellerId, status, requestedBySeller, createdAt, completedAt, null);
+    }
+
+    public TradeComplete(Long id, long productId, long buyerId, long sellerId, TradeStatus status,
+                         boolean requestedBySeller, LocalDateTime createdAt, LocalDateTime completedAt,
+                         Integer agreedGwangsan) {
+        this.agreedGwangsan = agreedGwangsan;
         this.id = id;
         this.productId = productId;
         this.buyerId = buyerId;
@@ -32,15 +42,17 @@ public final class TradeComplete {
         this.completedAt = completedAt;
     }
 
-    public static TradeComplete request(long productId, TradeSides sides) {
+    public static TradeComplete request(long productId, TradeSides sides, int agreedGwangsan) {
         return new TradeComplete(null, productId, sides.buyerId(), sides.sellerId(), TradeStatus.PENDING,
-                !sides.actorIsBuyer(), null, null);
+                !sides.actorIsBuyer(), null, null, agreedGwangsan);
     }
 
-    /** 게시글 작성자가 대기 요청 없이 호출하면 요청 단계 없이 완료된 거래를 만든다. */
-    public static TradeComplete completeByAuthor(long productId, TradeSides sides, LocalDateTime now) {
-        return new TradeComplete(null, productId, sides.buyerId(), sides.sellerId(), TradeStatus.COMPLETED,
-                !sides.actorIsBuyer(), null, now);
+    /** 확정 시 옮길 광산. 요청 후 가격이 바뀌었다면 게시글 수정이 요청을 지웠어야 하므로 다르면 거절한다. */
+    public int amountToTransfer(int currentGwangsan) {
+        if (agreedGwangsan != null && agreedGwangsan != currentGwangsan) {
+            throw new TradeTermsChangedException();
+        }
+        return currentGwangsan;
     }
 
     /** 요청을 만든 쪽과 호출자의 역할이 같으면 본인 요청을 스스로 확정하려는 것이다. */
@@ -52,12 +64,6 @@ public final class TradeComplete {
         if (isRequestedBy(actorIsBuyer)) {
             throw new TradeAlreadyCompleteRequestException();
         }
-        this.status = TradeStatus.COMPLETED;
-        this.completedAt = now;
-    }
-
-    /** 게시글 작성자는 대기 요청을 누가 만들었든 확정할 수 있다. */
-    public void confirmByAuthor(LocalDateTime now) {
         this.status = TradeStatus.COMPLETED;
         this.completedAt = now;
     }
@@ -84,4 +90,5 @@ public final class TradeComplete {
     public boolean requestedBySeller() { return requestedBySeller; }
     public LocalDateTime createdAt() { return createdAt; }
     public LocalDateTime completedAt() { return completedAt; }
+    public Integer agreedGwangsan() { return agreedGwangsan; }
 }

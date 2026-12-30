@@ -171,6 +171,8 @@ class MemberBalanceConcurrencyTest {
             for (int round = 0; round < CROSSING_ROUNDS; round++) {
                 Crossing c = crossing();
                 long totalBefore = (long) balanceOf(c.a()) + balanceOf(c.b());
+                requestByBuyer(c.b(), c.productOfA(), c.a());
+                requestByBuyer(c.a(), c.productOfB(), c.b());
 
                 List<Outcome> outcomes = runConcurrently(List.of(
                         () -> complete(c.a(), c.productOfA(), c.b()),
@@ -196,6 +198,12 @@ class MemberBalanceConcurrencyTest {
         }
     }
 
+    /** 완료에는 양쪽 동의가 필요하므로, 경쟁 전에 구매자가 먼저 완료 요청을 만들어 둔다. */
+    private void requestByBuyer(long buyerId, long productId, long authorId) {
+        requestTradeCompletionService.execute(new TradeCompletionCommand(buyerId, productId, authorId));
+    }
+
+    /** 작성자가 구매자의 대기 요청을 확정해 완료한다. */
     private void complete(long authorId, long productId, long buyerId) {
         requestTradeCompletionService.execute(new TradeCompletionCommand(authorId, productId, buyerId));
     }
@@ -206,6 +214,7 @@ class MemberBalanceConcurrencyTest {
         for (int i = 0; i < f.sellerIds().size(); i++) {
             long sellerId = f.sellerIds().get(i);
             long productId = f.productIds().get(i);
+            requestByBuyer(f.buyerId(), productId, sellerId);
             requests.add(() -> complete(sellerId, productId, f.buyerId()));
         }
         return runConcurrently(requests, blocker);
@@ -353,7 +362,7 @@ class MemberBalanceConcurrencyTest {
         return member;
     }
 
-    /** seller 가 작성한 GIVER 상품과 buyer 와의 채팅방, seller 의 메시지를 만든다. */
+    /** seller 가 작성한 GIVER 상품과 buyer 와의 채팅방, 양쪽 메시지를 만든다. */
     private long persistTradeable(MemberJpaEntity seller, MemberJpaEntity buyer) {
         Product product = Product.builder().title("상품").description("설명").gwangsan(GWANGSAN)
                 .member(seller).type(Type.OBJECT).mode(Mode.GIVER).status(ProductStatus.ONGOING).build();
@@ -362,6 +371,8 @@ class MemberBalanceConcurrencyTest {
         em.persist(room);
         em.persist(ChatMessageJpaEntity.builder().id(MESSAGE_IDS.incrementAndGet()).content("안녕하세요")
                 .messageType(MessageType.TEXT).checked(false).room(room).sender(seller).createdAt(LocalDateTime.now()).build());
+        em.persist(ChatMessageJpaEntity.builder().id(MESSAGE_IDS.incrementAndGet()).content("네")
+                .messageType(MessageType.TEXT).checked(false).room(room).sender(buyer).createdAt(LocalDateTime.now()).build());
         return product.getId();
     }
 

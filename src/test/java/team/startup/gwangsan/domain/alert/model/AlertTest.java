@@ -17,7 +17,7 @@ class AlertTest {
         assertThat(Alert.tradeCompleteReject(1L, "상품"))
                 .isEqualTo(new Alert(null, 1L, null, AlertType.TRADE_COMPLETE_REJECT, "상품", "거래 완료가 거절되었습니다.", null));
         assertThat(Alert.otherMemberTradeComplete(1L, 2L, "상품", "구매자"))
-                .isEqualTo(new Alert(null, 1L, 2L, AlertType.OTHER_MEMBER_TRADE_COMPLETE, "상품", "구매자님이 거래를 완료하였습니다.", null));
+                .isEqualTo(new Alert(null, 1L, 2L, AlertType.OTHER_MEMBER_TRADE_COMPLETE, "상품", "구매자님이 거래 완료를 요청하였습니다.", null));
         assertThat(Alert.tradeCancel(7L, 8L))
                 .isEqualTo(new Alert(null, 7L, 8L, AlertType.TRADE_CANCEL, "거래 철회 완료", "거래가 철회되었습니다.", null));
         assertThat(Alert.tradeCancelReject(7L, 8L))

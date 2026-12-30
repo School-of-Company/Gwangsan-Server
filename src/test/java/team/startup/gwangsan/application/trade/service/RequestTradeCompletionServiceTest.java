@@ -21,6 +21,7 @@ import team.startup.gwangsan.domain.post.exception.ReservationParticipantOnlyExc
 import team.startup.gwangsan.domain.trade.exception.CannotSelectSelfException;
 import team.startup.gwangsan.domain.trade.exception.TradeAlreadyCompleteException;
 import team.startup.gwangsan.domain.trade.exception.TradeAlreadyCompleteRequestException;
+import team.startup.gwangsan.domain.trade.exception.TradeTermsChangedException;
 import team.startup.gwangsan.domain.trade.exception.TradeCompleteWithoutChattingException;
 import team.startup.gwangsan.domain.trade.model.*;
 
@@ -143,7 +144,7 @@ class RequestTradeCompletionServiceTest {
         when(tradeCompletePort.create(any())).thenAnswer(inv -> {
             TradeComplete t = inv.getArgument(0);
             return new TradeComplete(9L, t.productId(), t.buyerId(), t.sellerId(), t.status(), t.requestedBySeller(),
-                    CREATED_AT, t.completedAt());
+                    CREATED_AT, t.completedAt(), t.agreedGwangsan());
         });
     }
 
@@ -166,7 +167,7 @@ class RequestTradeCompletionServiceTest {
         order.verify(tradeCompletePort).deleteOtherPending(PRODUCT);
         order.verify(tradeStatusPort).publish(new TradeStatusChange(ROOM, PRODUCT, true, false, null, CREATED_AT));
         verify(tradeMemberPort, times(1)).transferForCompletion(anyLong(), anyLong(), anyInt(), anyLong());
-        // 완료(확정) 알림함 기록은 신규로 만들지 않는다(확정 정책). 완료 요청 알림도 요청 단계가 없으므로 없다.
+        // 완료(확정) 알림함 기록은 신규로 만들지 않는다(확정 정책). 완료 요청 알림은 요청 단계에서 이미 저장됐다.
         verifyNoInteractions(tradeAlertPort);
     }
 
@@ -175,8 +176,8 @@ class RequestTradeCompletionServiceTest {
     class Describe_author {
 
         @Test
-        @DisplayName("대기 요청이 없으면 요청 단계 없이 COMPLETED 거래를 만들고 즉시 완료한다")
-        void it_completes_immediately_without_pending() {
+        @DisplayName("대기 요청이 없으면 즉시 완료하지 않고 PENDING 을 만들어 상대에게 완료 요청 알림을 저장한다")
+        void it_creates_pending_without_completing() {
             givenProduct(ProductPhase.ONGOING);
             givenChat(SELLER);
             when(tradeCompletePort.findPending(PRODUCT, BUYER, SELLER)).thenReturn(Optional.empty());
@@ -186,21 +187,22 @@ class RequestTradeCompletionServiceTest {
 
             ArgumentCaptor<TradeComplete> created = ArgumentCaptor.forClass(TradeComplete.class);
             verify(tradeCompletePort).create(created.capture());
-            assertThat(created.getValue().status()).isEqualTo(TradeStatus.COMPLETED);
+            assertThat(created.getValue().status()).isEqualTo(TradeStatus.PENDING);
             assertThat(created.getValue().requestedBySeller()).isTrue();
-            assertThat(created.getValue().completedAt()).isNotNull();
-            ArgumentCaptor<TradeComplete> updated = ArgumentCaptor.forClass(TradeComplete.class);
-            verify(tradeCompletePort).update(updated.capture());
-            verifyCompleted(updated.getValue(), null);
+            assertThat(created.getValue().completedAt()).isNull();
+            verify(tradeAlertPort).recordCompletionRequested(PRODUCT, BUYER, SELLER, BUYER);
+            verify(tradeStatusPort).publish(new TradeStatusChange(ROOM, PRODUCT, false, false, true, CREATED_AT));
+            verify(tradeProductPort, never()).complete(anyLong());
+            verify(tradeMemberPort, never()).transferForCompletion(anyLong(), anyLong(), anyInt(), anyLong());
+            verifyNoInteractions(tradePushPort);
         }
 
-        @ParameterizedTest(name = "requestedBySeller={0}")
-        @ValueSource(booleans = {true, false})
-        @DisplayName("대기 요청이 있으면 요청자가 누구든 그 요청을 완료한다")
-        void it_completes_any_pending(boolean requestedBySeller) {
+        @Test
+        @DisplayName("상대방의 대기 요청이면 확정해 완료한다")
+        void it_confirms_counterpart_request() {
             givenProduct(ProductPhase.ONGOING);
             givenChat(SELLER);
-            TradeComplete pending = pending(requestedBySeller);
+            TradeComplete pending = pending(false);
             when(tradeCompletePort.findPending(PRODUCT, BUYER, SELLER)).thenReturn(Optional.of(pending));
 
             execute(SELLER, BUYER);
@@ -209,41 +211,44 @@ class RequestTradeCompletionServiceTest {
             verifyCompleted(pending, null);
         }
 
-        @ParameterizedTest(name = "withOwnPending={0}")
-        @ValueSource(booleans = {false, true})
-        @DisplayName("RECEIVER 글 작성자는 구매자로 즉시 완료하고 광산을 판매자에게 보낸다")
-        void it_completes_as_receiver_author(boolean withOwnPending) {
-            when(tradeProductPort.lockActive(PRODUCT)).thenReturn(new TradeProduct(PRODUCT, BUYER, false, ProductPhase.ONGOING, GWANGSAN));
-            givenChat(BUYER);
-            TradeComplete own = pending(false);
-            when(tradeCompletePort.findPending(PRODUCT, BUYER, SELLER)).thenReturn(withOwnPending ? Optional.of(own) : Optional.empty());
-            if (!withOwnPending) {
-                givenCreateReturnsSaved();
-            }
+        @Test
+        @DisplayName("자신이 보낸 대기 요청은 확정할 수 없어 TradeAlreadyCompleteRequestException 을 던진다")
+        void it_rejects_own_pending() {
+            givenProduct(ProductPhase.ONGOING);
+            givenChat(SELLER);
+            when(tradeCompletePort.findPending(PRODUCT, BUYER, SELLER)).thenReturn(Optional.of(pending(true)));
 
-            execute(BUYER, SELLER);
-
-            ArgumentCaptor<TradeComplete> updated = ArgumentCaptor.forClass(TradeComplete.class);
-            verify(tradeCompletePort).update(updated.capture());
-            assertThat(updated.getValue().requestedBySeller()).isFalse();
-            verify(tradeCompletePort, withOwnPending ? never() : times(1)).create(any());
-            verifyCompleted(updated.getValue(), null);
+            assertThatThrownBy(() -> execute(SELLER, BUYER)).isInstanceOf(TradeAlreadyCompleteRequestException.class);
+            verify(tradeProductPort, never()).complete(anyLong());
+            verify(tradeMemberPort, never()).transferForCompletion(anyLong(), anyLong(), anyInt(), anyLong());
+            verifyNoInteractions(tradePushPort, tradeStatusPort, tradeAlertPort);
         }
 
         @Test
-        @DisplayName("예약자가 상대인 예약 상품도 즉시 완료하고 예약을 완료한다")
-        void it_completes_reserved_product() {
+        @DisplayName("RECEIVER 글 작성자(구매자)는 상대 판매자의 요청을 확정하면 광산을 판매자에게 보낸다")
+        void it_confirms_as_receiver_author() {
+            when(tradeProductPort.lockActive(PRODUCT)).thenReturn(new TradeProduct(PRODUCT, BUYER, false, ProductPhase.ONGOING, GWANGSAN));
+            givenChat(BUYER);
+            TradeComplete pending = pending(true);
+            when(tradeCompletePort.findPending(PRODUCT, BUYER, SELLER)).thenReturn(Optional.of(pending));
+
+            execute(BUYER, SELLER);
+
+            verifyCompleted(pending, null);
+        }
+
+        @Test
+        @DisplayName("예약 상품은 상대 요청을 확정할 때 예약도 완료한다")
+        void it_completes_reserved_product_on_confirm() {
             givenProduct(ProductPhase.RESERVED);
             givenChat(SELLER);
             when(tradeReservationPort.requireParticipantReservation(PRODUCT, BUYER, SELLER)).thenReturn(30L);
-            when(tradeCompletePort.findPending(PRODUCT, BUYER, SELLER)).thenReturn(Optional.empty());
-            givenCreateReturnsSaved();
+            TradeComplete pending = pending(false);
+            when(tradeCompletePort.findPending(PRODUCT, BUYER, SELLER)).thenReturn(Optional.of(pending));
 
             execute(SELLER, BUYER);
 
-            ArgumentCaptor<TradeComplete> updated = ArgumentCaptor.forClass(TradeComplete.class);
-            verify(tradeCompletePort).update(updated.capture());
-            verifyCompleted(updated.getValue(), 30L);
+            verifyCompleted(pending, 30L);
         }
     }
 
@@ -327,6 +332,52 @@ class RequestTradeCompletionServiceTest {
             verify(tradeCompletePort, never()).update(any());
             verify(tradeMemberPort, never()).transferForCompletion(anyLong(), anyLong(), anyInt(), anyLong());
             verifyNoInteractions(tradePushPort, tradeStatusPort, tradeAlertPort);
+        }
+    }
+
+    @Nested
+    @DisplayName("동의한 광산은")
+    class Describe_agreed_gwangsan {
+
+        @Test
+        @DisplayName("요청을 만들 때 현재 상품 광산을 함께 저장한다")
+        void it_stores_agreed_gwangsan_on_request() {
+            givenProduct(ProductPhase.ONGOING);
+            givenChat(BUYER);
+            when(tradeCompletePort.findPending(PRODUCT, BUYER, SELLER)).thenReturn(Optional.empty());
+            givenCreateReturnsSaved();
+
+            execute(BUYER, SELLER);
+
+            ArgumentCaptor<TradeComplete> created = ArgumentCaptor.forClass(TradeComplete.class);
+            verify(tradeCompletePort).create(created.capture());
+            assertThat(created.getValue().agreedGwangsan()).isEqualTo(GWANGSAN);
+        }
+
+        @Test
+        @DisplayName("화면에서 본 광산이 현재 가격과 다르면 TradeTermsChangedException 이며 아무것도 만들지 않는다")
+        void it_rejects_stale_expected_gwangsan() {
+            givenProduct(ProductPhase.ONGOING);
+
+            assertThatThrownBy(() -> service.execute(new TradeCompletionCommand(BUYER, PRODUCT, SELLER, GWANGSAN - 1)))
+                    .isInstanceOf(TradeTermsChangedException.class);
+            verify(tradeCompletePort, never()).create(any());
+            verify(tradeCompletePort, never()).update(any());
+            verifyNoInteractions(tradeMemberPort, tradeStatusPort);
+        }
+
+        @Test
+        @DisplayName("저장된 동의 광산과 현재 가격이 다르면 확정하지 않는다")
+        void it_rejects_confirm_when_agreed_differs() {
+            givenProduct(ProductPhase.ONGOING);
+            givenChat(SELLER);
+            TradeComplete pending = new TradeComplete(7L, PRODUCT, BUYER, SELLER, TradeStatus.PENDING, false,
+                    CREATED_AT, null, GWANGSAN - 500);
+            when(tradeCompletePort.findPending(PRODUCT, BUYER, SELLER)).thenReturn(Optional.of(pending));
+
+            assertThatThrownBy(() -> execute(SELLER, BUYER)).isInstanceOf(TradeTermsChangedException.class);
+            verify(tradeProductPort, never()).complete(anyLong());
+            verify(tradeMemberPort, never()).transferForCompletion(anyLong(), anyLong(), anyInt(), anyLong());
         }
     }
 }

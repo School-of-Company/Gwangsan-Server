@@ -37,11 +37,13 @@ public class TradeAlertBridge implements TradeAlertPort {
     @Override
     public void recordCompletionRequested(long productId, long buyerId, long sellerId, long receiverId) {
         String productTitle = productSnapshotQuery.get(productId).title();
-        String buyerNickname = memberAccountQuery.findById(buyerId)
+        // 양측 동의 규칙에서는 누구든 먼저 요청할 수 있으므로, 수신자가 아닌 쪽이 요청자다.
+        long requesterId = receiverId == buyerId ? sellerId : buyerId;
+        String requesterNickname = memberAccountQuery.findById(requesterId)
                 .map(MemberAccount::nickname)
                 .orElseThrow(NotFoundMemberException::new);
         recordAlertUseCase.record(new RecordAlertCommand(
-                Alert.otherMemberTradeComplete(productId, sellerId, productTitle, buyerNickname), List.of(receiverId)));
+                Alert.otherMemberTradeComplete(productId, requesterId, productTitle, requesterNickname), List.of(receiverId)));
     }
 
     @Override

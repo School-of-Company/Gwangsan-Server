@@ -16,6 +16,7 @@ import team.startup.gwangsan.application.post.port.out.ContentModerationPort;
 import team.startup.gwangsan.application.post.port.out.ProductImageAssetPort;
 import team.startup.gwangsan.application.post.port.out.ProductImagePort;
 import team.startup.gwangsan.application.post.port.out.ProductPort;
+import team.startup.gwangsan.application.post.port.out.TradeStatusPort;
 import team.startup.gwangsan.domain.post.model.Mode;
 import team.startup.gwangsan.domain.post.model.ProductStatus;
 import team.startup.gwangsan.domain.post.model.Type;
@@ -48,6 +49,7 @@ class ProductCommandServiceTest {
     @Mock ProductImagePort productImagePort;
     @Mock ProductImageAssetPort imageAssetPort;
     @Mock ContentModerationPort moderationPort;
+    @Mock TradeStatusPort tradeStatusPort;
 
     private static Product product(Long authorId, ProductStatus status) {
         return new Product(7L, authorId, Type.OBJECT, Mode.GIVER, "제목", "설명", 5000, status);
@@ -108,7 +110,7 @@ class ProductCommandServiceTest {
     class Describe_update {
 
         private UpdateProductService service() {
-            return new UpdateProductService(productPort, productImagePort, imageAssetPort);
+            return new UpdateProductService(productPort, productImagePort, imageAssetPort, tradeStatusPort);
         }
 
         @Test
@@ -160,6 +162,32 @@ class ProductCommandServiceTest {
             assertThat(product.getGwangsan()).isEqualTo(5000);
             verify(productPort, never()).save(any());
             verifyNoInteractions(productImagePort, imageAssetPort);
+        }
+
+        @Test
+        @DisplayName("수정하면 대기 중인 거래 완료 요청을 무효로 해 상대가 다시 동의하게 한다")
+        void it_invalidates_pending_completions() {
+            Product product = product(10L, ProductStatus.ONGOING);
+            when(productPort.lockActive(7L)).thenReturn(Optional.of(product));
+
+            service().execute(new UpdateProductCommand(10L, 7L, Type.OBJECT, Mode.GIVER,
+                    "새 제목", "새 설명", 9000, List.of(4L)));
+
+            InOrder order = inOrder(productPort, tradeStatusPort);
+            order.verify(productPort).lockActive(7L);
+            order.verify(tradeStatusPort).invalidatePendingCompletions(7L);
+            verify(productPort).save(product);
+        }
+
+        @Test
+        @DisplayName("수정이 거절되면 대기 요청을 건드리지 않는다")
+        void it_keeps_pending_when_rejected() {
+            when(productPort.lockActive(7L)).thenReturn(Optional.of(product(99L, ProductStatus.ONGOING)));
+
+            assertThatThrownBy(() -> service().execute(new UpdateProductCommand(10L, 7L, Type.OBJECT, Mode.GIVER,
+                    "t", "d", 1, List.of()))).isInstanceOf(ForbiddenProductException.class);
+
+            verifyNoInteractions(tradeStatusPort);
         }
     }
 

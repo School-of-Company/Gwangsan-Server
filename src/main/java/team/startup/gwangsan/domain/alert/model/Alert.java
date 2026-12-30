@@ -16,7 +16,7 @@ public record Alert(
         LocalDateTime createdAt
 ) {
     private static final String TRADE_COMPLETE_REJECT_CONTENT = "거래 완료가 거절되었습니다.";
-    private static final String OTHER_MEMBER_TRADE_COMPLETE_CONTENT = "님이 거래를 완료하였습니다.";
+    private static final String OTHER_MEMBER_TRADE_COMPLETE_CONTENT = "님이 거래 완료를 요청하였습니다.";
     private static final String RECOMMENDER_TITLE = "추천인 등록";
     private static final String RECOMMENDER_CONTENT = "추천인으로 등록되어 %d 광산이 지급되었습니다.";
     private static final String REVIEW_TITLE = "리뷰 등록";
@@ -52,9 +52,9 @@ public record Alert(
     }
 
     // 기존 동작: 발신자는 항상 판매자, 본문 이름은 항상 구매자다.
-    public static Alert otherMemberTradeComplete(Long productId, Long sellerId, String productTitle, String buyerNickname) {
-        return of(productId, sellerId, AlertType.OTHER_MEMBER_TRADE_COMPLETE, productTitle,
-                buyerNickname + OTHER_MEMBER_TRADE_COMPLETE_CONTENT);
+    public static Alert otherMemberTradeComplete(Long productId, Long requesterId, String productTitle, String requesterNickname) {
+        return of(productId, requesterId, AlertType.OTHER_MEMBER_TRADE_COMPLETE, productTitle,
+                requesterNickname + OTHER_MEMBER_TRADE_COMPLETE_CONTENT);
     }
 
     public static Alert recommender(Long signUpMemberId, int reward) {

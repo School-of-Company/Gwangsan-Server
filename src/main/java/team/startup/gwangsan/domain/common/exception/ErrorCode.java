@@ -126,6 +126,7 @@ public enum ErrorCode {
     NOT_TRADE_COMPLETE_REQUESTER(403, "거래 완료 요청자가 아닙니다."),
     TRADE_ALREADY_COMPLETE(409, "이미 거래 완료된 상품입니다."),
     TRADE_ALREADY_COMPLETE_REQUEST(409, "이미 거래 완료 요청한 상품입니다."),
+    TRADE_TERMS_CHANGED(409, "게시글 내용이 바뀌었습니다. 다시 확인한 뒤 거래 완료를 요청해 주세요."),
     TRADE_COMPLETE_WITHOUT_CHATTING(400, "채팅을 하지 않은 상품은 거래 완료할 수 없습니다."),
     SELLER_NOT_TRADE_COMPLETED(400, "아직 판매자가 거래 완료를 하지 않았습니다."),
     ALREADY_TRADE_CANCEL_REQUEST(409, "이미 거래 철회 요청된 거래입니다."),
